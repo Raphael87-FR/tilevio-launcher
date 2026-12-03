@@ -822,6 +822,27 @@ class LauncherUiTest {
     }
 
     @Test
+    @Config(qualifiers = "w1280dp-h720dp")
+    fun remoteInputReturnsLeftFromSettingsToThePreviousTile() {
+        testApplication.launchableApps.apps = (1..5).map { index ->
+            app("App $index", "app$index")
+        }
+        launchLauncher()
+        val lastTile = composeRule.onNodeWithContentDescription("App 5")
+        repeat(4) {
+            composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        }
+        lastTile.assertIsFocused()
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionLeft) }
+
+        lastTile.assertIsFocused()
+    }
+
+    @Test
     fun remoteInputMovesFocusAndOpensTheFocusedApp() {
         testApplication.launchableApps.apps = listOf(
             app("Alpha", "alpha"),
