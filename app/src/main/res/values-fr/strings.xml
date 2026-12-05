@@ -20,6 +20,7 @@
     <string name="wallpaper_slate">Ardoise</string>
     <string name="wallpaper_warm_gray">Gris chaud</string>
     <string name="choose_wallpaper_image">Choisir une image</string>
+    <string name="custom_wallpaper">Image personnelle</string>
     <string name="wallpaper_import_failure">Impossible d’utiliser cette image. Le fond d’écran précédent a été conservé.</string>
     <string name="version">Version %1$s</string>
 </resources>

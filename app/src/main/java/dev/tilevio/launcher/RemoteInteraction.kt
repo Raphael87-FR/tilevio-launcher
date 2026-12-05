@@ -41,7 +41,6 @@ internal object RemoteTokens {
 
     val ControlBorderResting = Color(0xFF666666)
     val ControlBorderFocused = Color.White
-    val ControlSurface = Color(0xFF292929)
     val ControlBorderRestingWidth = 1.dp
     val ControlBorderFocusedWidth = 3.dp
     val ControlCornerRadius = 8.dp
@@ -131,8 +130,8 @@ internal fun Modifier.tileFocusOutline(focused: Boolean): Modifier = drawWithCon
  */
 internal fun Modifier.controlFrame(
     highlighted: Boolean,
-    restingBorder: Boolean = true,
-    surface: Color? = RemoteTokens.ControlSurface,
+    restingBorder: Boolean = false,
+    surface: Color? = null,
 ): Modifier {
     val shape = RoundedCornerShape(RemoteTokens.ControlCornerRadius)
     val borderModifier = if (restingBorder || highlighted) {
