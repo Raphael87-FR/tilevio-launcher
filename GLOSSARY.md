@@ -23,6 +23,10 @@ An installed App whose Tile is intentionally omitted from the main screen. It re
 The visual representation of an App in the Launcher, displaying its Android TV banner when available and its original icon otherwise.
 _Avoid_: vignette
 
+**Launcher Order**:
+The order of the Tiles on the main screen. It is alphabetical until the user moves a Tile, then it is the order the user chose; newly installed Apps join at the end.
+_Avoid_: sort order, app order
+
 **Settings**:
 The panel opened over the right side of the Launcher, from which the user chooses the Wallpaper, the Hidden Apps and the Default Home, and opens the TV Settings. The Launcher stays visible behind it.
 _Avoid_: settings screen, settings menu, paramètres
