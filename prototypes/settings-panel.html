@@ -15,6 +15,7 @@
   #viewport { position: fixed; inset: 0 0 64px 0; display: flex; align-items: center; justify-content: center; }
   #stage { position: relative; flex: none; width: 960px; height: 540px; overflow: hidden; color: #fff; transition: background .25s; }
   svg { display: block; flex: none; }
+  [hidden] { display: none !important; }
 
   /* ---------- Launcher (identique dans les trois variantes) ---------- */
   .hdr { position: absolute; top: 16px; right: 24px; display: flex; align-items: center; gap: 12px; }
@@ -26,6 +27,14 @@
   .tile { aspect-ratio: 16/9; border-radius: 12px; display: grid; place-items: center;
     font-weight: 700; font-size: 17px; letter-spacing: .2px; }
   .tile.f { box-shadow: 0 0 0 2px #171717, 0 0 0 6px #fff; }
+  .tile { position: relative; }
+  .tile.moving { transform: scale(1.08); z-index: 2; box-shadow: 0 0 0 2px #171717, 0 0 0 6px #fff, 0 14px 30px rgba(0,0,0,.5); }
+  .arr { position: absolute; top: 50%; transform: translateY(-50%); font-size: 30px; font-weight: 400; color: #fff; }
+  .arr.l { left: -26px; } .arr.r { right: -26px; }
+  .tmenu { position: absolute; z-index: 3; min-width: 180px; background: #262628; border-radius: 12px; padding: 6px; box-shadow: 0 14px 32px rgba(0,0,0,.55); }
+  .mi { padding: 11px 14px; border-radius: 8px; font-size: 16px; }
+  .mi.f { background: rgba(255,255,255,.16); }
+  .movehint { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); font-size: 15px; background: rgba(0,0,0,.65); padding: 9px 18px; border-radius: 10px; white-space: nowrap; }
   #scrim { position: absolute; inset: 0; background: rgba(0,0,0,.32); }
 
   .panel { position: absolute; top: 0; right: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column; }
@@ -33,44 +42,37 @@
   .ver { color: #8d8d8d; font-size: 13px; }
 
   /* ---------- Variante A : liste native, surlignage plein ---------- */
-  .vA { width: 340px; background: #1c1c1e; padding-top: 28px; box-shadow: -16px 0 40px rgba(0,0,0,.35); }
-  .vA .crumb { font-size: 13px; color: #9a9a9a; margin: 0 28px 2px; }
+  .vA { width: 340px; padding-top: 28px; box-shadow: -16px 0 40px rgba(0,0,0,.35);
+    background: color-mix(in srgb, var(--tint) 92%, #fff 8%); transition: background .25s; }
+  .vA .crumb, .vB .crumb { cursor: pointer; }
+  .vA .crumb { font-size: 13px; color: rgba(255,255,255,.6); margin: 0 28px 2px; }
   .vA h1 { font-size: 26px; font-weight: 500; margin: 0 28px 6px; }
-  .vA .sub { font-size: 14px; color: #a0a0a0; margin: 0 28px; }
+  .vA .sub { font-size: 14px; color: rgba(255,255,255,.62); margin: 0 28px; }
   .vA .list { flex: 1; padding: 14px 16px 8px; }
   .vA .row { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 14px;
     border-radius: 12px; font-size: 17px; margin-bottom: 2px; box-sizing: border-box; }
   .vA .row .lbl { flex: 1; }
-  .vA .row .val { color: #a8a8a8; font-size: 15px; display: flex; align-items: center; gap: 8px; }
-  .vA .row svg { color: #8a8a8a; }
-  .vA .row.static .lbl { color: #bdbdbd; }
-  .vA .row .val.ok svg { color: #8fd19b; }
-  .vA .row.off .lbl { color: #8a8a8a; }
-  .vA .row .state { font-size: 14px; color: #8a8a8a; }
-  .vA .row.f { background: #ededed; color: #121212; }
-  .vA .row.f .val, .vA .row.f svg, .vA .row.f .state { color: #444; }
-  .vA .row.f.off .lbl { color: #555; }
-  .vA .sep { height: 1px; background: #333; margin: 8px 14px; }
+  .vA .row .val { white-space: nowrap; color: rgba(255,255,255,.66); font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .vA .row svg { color: rgba(255,255,255,.55); }
+  .vA .row.off .lbl { color: rgba(255,255,255,.5); }
+  .vA .row .state { font-size: 14px; color: rgba(255,255,255,.55); }
+  .vA .row.f { background: rgba(255,255,255,.16); }
+  .vA .row.f .val, .vA .row.f svg, .vA .row.f .state { color: rgba(255,255,255,.9); }
+  .vA .row.f.off .lbl { color: rgba(255,255,255,.8); }
+  .vA .sep { height: 1px; background: rgba(255,255,255,.14); margin: 8px 14px; }
   .vA .dot { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
   .vA .prev { width: 48px; height: 27px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); flex: none; }
-  .vA .radio { width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; border: 2px solid #777; display: grid; place-items: center; }
+  .vA .radio { width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; border: 2px solid rgba(255,255,255,.45); display: grid; place-items: center; }
   .vA .radio.on { border-color: #fff; }
   .vA .radio.on::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
-  .vA .row.f .radio { border-color: #666; }
-  .vA .row.f .radio.on { border-color: #121212; }
-  .vA .row.f .radio.on::after { background: #121212; }
   .vA .ico { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; font-size: 15px; color: #fff; flex: none; }
   .vA .row.off .ico { opacity: .4; }
-  .vA .sw { width: 38px; height: 22px; border-radius: 11px; background: #4a4a4a; position: relative; flex: none; }
-  .vA .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #9a9a9a; transition: left .15s; }
-  .vA .sw.on { background: #e8e8e8; }
-  .vA .sw.on::after { left: 19px; background: #1c1c1e; }
-  .vA .row.f .sw { background: #c4c4c4; }
-  .vA .row.f .sw::after { background: #fff; }
-  .vA .row.f .sw.on { background: #121212; }
-  .vA .row.f .sw.on::after { background: #fff; }
-  .vA .hint { font-size: 13px; color: #8d8d8d; margin: 0 28px 20px; }
-  .vA .ver { margin: 0 28px 22px; }
+  .vA .sw { width: 38px; height: 22px; border-radius: 11px; background: rgba(255,255,255,.22); position: relative; flex: none; }
+  .vA .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: rgba(255,255,255,.7); transition: left .15s; }
+  .vA .sw.on { background: #fff; }
+  .vA .sw.on::after { left: 19px; background: #000; }
+  .vA .hint { font-size: 13px; color: rgba(255,255,255,.55); margin: 0 28px 20px; }
+  .vA .ver { margin: 0 28px 22px; color: rgba(255,255,255,.5); }
 
   /* ---------- Variante B : grille visuelle, contour (langage actuel) ---------- */
   .vB { width: 380px; background: #171717; padding: 28px 0 0; }
@@ -78,8 +80,8 @@
   .vB h1 { font-size: 26px; font-weight: 500; margin: 0 28px 4px; }
   .vB .sub { font-size: 14px; color: #a0a0a0; margin: 0 28px; }
   .vB .body { flex: 1; padding: 8px 28px 8px; }
-  .vB .sect { display: flex; justify-content: space-between; font-size: 14px; color: #a0a0a0; margin: 14px 0 10px; text-transform: uppercase; letter-spacing: .8px; }
-  .vB .sect .fname { text-transform: none; letter-spacing: 0; color: #fff; }
+  .vB .sect { display: flex; justify-content: space-between; font-size: 14px; color: #a0a0a0; margin: 14px 0 10px; }
+  .vB .sect .fname { color: #fff; }
   .vB .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 12px; }
   .vB .sw16 { aspect-ratio: 16/9; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); position: relative;
     display: grid; place-items: center; color: #bdbdbd; font-size: 12px; }
@@ -110,8 +112,8 @@
   .vC .ri { position: relative; font-size: 16px; color: #9a9a9a; padding: 12px 14px; border-radius: 10px; margin-bottom: 2px; }
   .vC .ri.cur { color: #fff; }
   .vC .ri.cur::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 2px; background: #fff; }
-  .vC .ri.f { background: #ededed; color: #121212; }
-  .vC .ri.f::before { background: #121212; }
+  .vC .ri.f { background: #fff; color: #000; }
+  .vC .ri.f::before { background: #000; }
   .vC .rail .ver { margin: auto 12px 0; }
   .vC .cc { flex: 1; padding: 30px 28px 20px; }
   .vC h2 { font-size: 20px; font-weight: 500; margin: 0 0 6px; }
@@ -122,19 +124,21 @@
   .vC .card .badge { position: absolute; right: 8px; top: 8px; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; }
   .vC .card.f { box-shadow: 0 0 0 2px #171717, 0 0 0 6px #fff; }
   .vC .btn { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; padding: 11px 16px; border-radius: 10px; background: #2a2a2a; }
-  .vC .btn.f { background: #ededed; color: #121212; }
+  .vC .btn.f { background: #fff; color: #000; }
   .vC .ck { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; font-size: 16px; }
-  .vC .ck .box { width: 20px; height: 20px; border-radius: 5px; border: 2px solid #777; box-sizing: border-box; display: grid; place-items: center; color: #121212; }
+  .vC .ck .box { width: 20px; height: 20px; border-radius: 5px; border: 2px solid #777; box-sizing: border-box; display: grid; place-items: center; color: #000; }
   .vC .ck .box.on { background: #fff; border-color: #fff; }
   .vC .ck.off .nm2 { color: #8a8a8a; }
   .vC .ck .ico { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
   .vC .ck.off .ico { opacity: .4; }
-  .vC .ck.f { background: #ededed; color: #121212; }
+  .vC .ck.f { background: #fff; color: #000; }
   .vC .ck.f .box { border-color: #555; }
-  .vC .ck.f .box.on { background: #121212; border-color: #121212; color: #fff; }
+  .vC .ck.f .box.on { background: #000; border-color: #000; color: #fff; }
   .vC .ck.f.off .nm2 { color: #555; }
   .vC .status { display: flex; gap: 10px; align-items: center; font-size: 16px; color: #d6d6d6; }
   .vC .status svg { color: #8fd19b; }
+
+  .toast { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); background: rgba(0,0,0,.8); color: #fff; font-size: 15px; padding: 10px 18px; border-radius: 10px; }
 
   /* ---------- Barre de prototype (hors maquette) ---------- */
   #bar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
@@ -151,24 +155,29 @@
   <button id="prev">‹</button><span class="lbl" id="vlabel"></span><button id="next">›</button>
   <button id="homeToggle"></button>
   <span class="st" id="state"></span>
+  <span class="st">Échap = retour, Entrée longue sur une tuile = menu</span>
 </div>
 <script>
-const W = { charcoal: ['Anthracite', '#171717'], graphite: ['Graphite', '#292929'], slate: ['Ardoise', '#263238'], warm: ['Gris chaud', '#2D2A26'] };
+const W = { charcoal: ['Anthracite', '#1A1A1A'], ink: ['Bleu encre', '#14223A'], forest: ['Vert forêt', '#14291E'], aubergine: ['Aubergine', '#2B1830'] };
+// Teinte moyenne de l'image importée, que le vrai code tirerait du bitmap.
+const IMG_TINT = '#2C2236';
 const IMG = 'linear-gradient(180deg,#f6c177 0%,#ea8a5f 30%,#9a5c7a 55%,#3b3f63 78%,#171a2b 100%)';
 const APPS = [['Cinéflix', '#a3162b'], ['Streamo', '#1f5fd6'], ['Tubio', '#d8322b'], ['Musico', '#1d9a55'], ['Sportiv', '#0b6e8a'],
   ['Kidzo', '#e2a400'], ['Podcasto', '#7a3fb0'], ['Météo', '#2f87d8'], ['Navigateur', '#455a64'], ['Galerie', '#c2185b'],
   ['Jeux', '#5d4037'], ['Arcadia', '#00897b']].map(([n, c]) => ({ n, c }));
-const VARIANTS = { A: 'A · Liste native (préconisée)', B: 'B · Grille visuelle', C: 'C · Maître-détail' };
+const VARIANTS = { A: 'A · Liste teintée (préconisée)', B: 'B · Grille visuelle', C: 'C · Maître-détail' };
 const I = {
   chev: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   check: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   gear: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 110-7.2 3.6 3.6 0 010 7.2z"/></svg>',
   photo: '<svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 16l4-4 3 3 2-2 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9" cy="9" r="1.4" fill="currentColor"/></svg>',
+  out: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 01-1 1H6a1 1 0 01-1-1V8a1 1 0 011-1h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   eyeOff: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0112 6c5 0 9 6 9 6a16 16 0 01-3 3.4M6.4 7.6C4.2 9.2 3 12 3 12s4 6 9 6c1.4 0 2.7-.4 3.8-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
 };
 
 const S = { variant: new URLSearchParams(location.search).get('variant') || 'A', open: true, level: 'main', focus: null,
-  wall: 'charcoal', hasImage: false, hidden: new Set([5, 10]), home: true, cSec: 'wall' };
+  wall: 'charcoal', hasImage: false, hidden: new Set([5, 10]), home: true, cSec: 'wall',
+  order: APPS.map((_, i) => i), menu: null, moving: null, saved: null };
 if (!VARIANTS[S.variant]) S.variant = 'A';
 
 const $ = id => document.getElementById(id);
@@ -187,7 +196,10 @@ function previewWall() {
 
 function renderLauncher() {
   return `<div class="hdr"><span class="clock">20:41</span><div class="gear" ${f('gear', 'open')}>${I.gear}</div></div>
-  <div class="grid">${APPS.map((a, i) => S.hidden.has(i) ? '' : `<div class="tile" ${f('tile-' + i)} style="background:${a.c}">${a.n}</div>`).join('')}</div>`;
+  <div class="grid">${S.order.filter(i => !S.hidden.has(i)).map(i => { const a = APPS[i], mv = S.moving === i;
+    return `<div class="tile ${mv ? 'moving' : ''}" ${f('tile-' + i, 'launch:' + i)} style="background:${a.c}">${mv ? '<span class="arr l">‹</span><span class="arr r">›</span>' : ''}${a.n}</div>`; }).join('')}
+    ${S.menu === null ? '' : `<div class="tmenu" id="tmenu"><div class="mi" ${f('m-move', 'move')}>Déplacer</div><div class="mi" ${f('m-hide', 'hide')}>Masquer</div></div>`}</div>
+  ${S.moving === null ? '' : '<div class="movehint">Flèches pour déplacer, OK pour valider, Retour pour annuler</div>'}`;
 }
 
 const R = {};
@@ -203,16 +215,15 @@ R.A = () => {
   if (S.level === 'apps') return `
     <div class="crumb">Paramètres</div><h1>Applications</h1><div class="sub">${hiddenText()} sur ${APPS.length}</div>
     <div class="list" data-scroll="a-apps">
-      ${APPS.map((a, i) => { const on = !S.hidden.has(i); return `<div class="row ${on ? '' : 'off'}" ${f('a-t-' + i, 'toggle:' + i)}><span class="ico" style="background:${a.c}">${a.n[0]}</span><span class="lbl">${a.n}</span><span class="state">${on ? 'Visible' : 'Masquée'}</span><span class="sw ${on ? 'on' : ''}"></span></div>`; }).join('')}
+      ${S.order.map(i => { const a = APPS[i], on = !S.hidden.has(i); return `<div class="row ${on ? '' : 'off'}" ${f('a-t-' + i, 'toggle:' + i)}><span class="ico" style="background:${a.c}">${a.n[0]}</span><span class="lbl">${a.n}</span><span class="state">${on ? 'Visible' : 'Masquée'}</span><span class="sw ${on ? 'on' : ''}"></span></div>`; }).join('')}
     </div>`;
   return `
     <h1>Paramètres</h1>
     <div class="list" data-scroll="a-main">
       <div class="row" ${f('a-wall', 'level:wallpaper')}><span class="lbl">Fond d’écran</span><span class="val"><span class="dot" style="background:${bgFor(S.wall)}"></span>${wallName(S.wall)}</span>${I.chev}</div>
       <div class="row" ${f('a-apps', 'level:apps')}><span class="lbl">Applications</span><span class="val">${hiddenText()}</span>${I.chev}</div>
-      ${S.home
-        ? `<div class="row static"><span class="lbl">Écran d’accueil</span><span class="val ok">${I.check}Tilevio</span></div>`
-        : `<div class="row" ${f('a-home', 'home')}><span class="lbl">Définir Tilevio comme écran d’accueil</span>${I.chev}</div>`}
+      <div class="row" ${f('a-tv', 'tv')}><span class="lbl">Paramètres de la TV</span>${I.out}</div>
+      ${S.home ? '' : `<div class="row" ${f('a-home', 'home')}><span class="lbl">Définir Tilevio comme écran d’accueil</span>${I.chev}</div>`}
     </div>
     <div class="ver">Version 1.4.0</div>`;
 };
@@ -249,17 +260,17 @@ R.C = () => {
   if (S.cSec === 'wall') c = `<h2>Fond d’écran</h2><p>L’accueil montre l’aperçu. OK pour valider.</p>
     <div class="g2">${wallKeys().map(k => `<div class="card" ${f('c-w-' + k, 'wall:' + k)} style="background:${bgFor(k)}"><span class="nm">${wallName(k)}</span>${S.wall === k ? `<span class="badge">${I.check}</span>` : ''}</div>`).join('')}</div>
     <div class="btn" ${f('c-import', 'import')}>${I.photo}${S.hasImage ? 'Changer d’image' : 'Importer une image'}</div>`;
-  if (S.cSec === 'apps') c = `<h2>Applications</h2><p>Tuiles affichées sur l’accueil · ${hiddenText()}</p>
+  if (S.cSec === 'apps') c = `<h2>Applications</h2><p>Tuiles affichées sur l’accueil : ${hiddenText()}</p>
     ${APPS.map((a, i) => { const on = !S.hidden.has(i); return `<div class="ck ${on ? '' : 'off'}" ${f('c-t-' + i, 'toggle:' + i)}><span class="box ${on ? 'on' : ''}">${on ? I.check : ''}</span><span class="ico" style="background:${a.c}">${a.n[0]}</span><span class="nm2">${a.n}</span></div>`; }).join('')}`;
   if (S.cSec === 'home') c = `<h2>Écran d’accueil</h2>` + (S.home
     ? `<p>Le bouton Accueil de la télécommande ouvre Tilevio.</p><div class="status">${I.check}Tilevio est l’écran d’accueil par défaut</div>`
     : `<p>Le bouton Accueil ouvre encore un autre écran d’accueil.</p><div class="btn" ${f('c-home', 'home')}>Définir Tilevio par défaut</div>`);
-  if (S.cSec === 'about') c = `<h2>À propos</h2><p>Tilevio · Version 1.4.0</p>`;
+  if (S.cSec === 'about') c = `<h2>À propos</h2><p>Tilevio, version 1.4.0</p>`;
   return `<nav class="rail"><h1>Paramètres</h1>${secs.map(([k, l]) => `<div class="ri ${S.cSec === k ? 'cur' : ''}" ${f('c-r-' + k, 'rail:' + k)}>${l}</div>`).join('')}<div class="ver">Version 1.4.0</div></nav>
     <section class="cc" data-scroll="c-${S.cSec}">${c}</section>`;
 };
 
-const scope = () => S.open ? panel : launcher;
+const scope = () => S.menu !== null ? $('tmenu') : S.open ? panel : launcher;
 const focusables = () => [...scope().querySelectorAll('[data-id]')];
 const cur = () => S.focus && scope().querySelector(`[data-id="${S.focus}"]`);
 let scale = 1;
@@ -271,8 +282,14 @@ function render() {
   launcher.innerHTML = renderLauncher();
   scrim.hidden = panel.hidden = !S.open;
   panel.className = 'panel v' + S.variant;
+  const shown = previewWall();
+  panel.style.setProperty('--tint', shown === 'image' ? IMG_TINT : W[shown][1]);
   panel.innerHTML = S.open ? R[S.variant]() : '';
   document.querySelectorAll('[data-scroll]').forEach(e => { if (keep[e.dataset.scroll] != null) e.scrollTop = keep[e.dataset.scroll]; });
+  if (S.menu !== null) {
+    const t = launcher.querySelector(`[data-id="tile-${S.menu}"]`), m = $('tmenu');
+    m.style.left = t.offsetLeft + 'px'; m.style.top = (t.offsetTop + t.offsetHeight + 10) + 'px';
+  }
   let el = cur();
   if (!el) { el = focusables()[0]; S.focus = el ? el.dataset.id : null; if (el) return render(); }
   if (el) {
@@ -323,8 +340,16 @@ function openingFocus() {
 }
 
 function ok() {
+  if (S.moving !== null) { S.moving = null; S.saved = null; return render(); }
   const el = cur(); if (!el || !el.dataset.act) return;
   const [k, v] = el.dataset.act.split(':');
+  // Bouchon : le vrai code lance l'App.
+  if (k === 'launch') return toast('Ouverture de ' + APPS[+v].n);
+  if (k === 'move') { S.moving = S.menu; S.saved = [...S.order]; S.focus = 'tile-' + S.menu; S.menu = null; return render(); }
+  if (k === 'hide') {
+    const name = APPS[S.menu].n; S.hidden.add(S.menu); S.menu = null; S.focus = null; render();
+    return toast(name + ' est masquée. Pour la réafficher : Paramètres, puis Applications.', 3200);
+  }
   if (k === 'open') { S.open = true; S.level = 'main'; S.focus = openingFocus(); }
   if (k === 'level') { S.level = v; S.focus = v === 'wallpaper' ? 'a-w-' + S.wall : null; }
   if (k === 'wall') S.wall = v;
@@ -335,13 +360,36 @@ function ok() {
     if (S.variant === 'C') S.focus = 'c-w-image';
   }
   if (k === 'home') S.home = true;
+  // Bouchon : le vrai code lance les paramètres Android de la TV.
+  if (k === 'tv') return toast('Ouverture des paramètres de la TV');
   if (k === 'toggle') { const i = +v; S.hidden.has(i) ? S.hidden.delete(i) : S.hidden.add(i); }
   if (k === 'rail') { S.cSec = v; S.focus = null; render(); const first = panel.querySelector('.cc [data-id]'); return setFocus(first ? first.dataset.id : 'c-r-' + v); }
   render();
 }
 
+function toast(text, ms = 1600) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; stage.appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
+
+let holdTimer = null;
+function openMenu() { S.menu = +S.focus.slice(5); S.focus = 'm-move'; render(); }
+
+function moveTile(dir) {
+  const vis = S.order.filter(i => !S.hidden.has(i)), from = vis.indexOf(S.moving);
+  const delta = { Left: -1, Right: 1, Up: -5, Down: 5 }[dir];
+  const to = Math.max(0, Math.min(vis.length - 1, from + delta));
+  if (to === from) return;
+  vis.splice(from, 1); vis.splice(to, 0, S.moving);
+  // Les Apps masquées gardent leur place ; seules les places visibles sont réordonnées.
+  let k = 0; S.order = S.order.map(i => S.hidden.has(i) ? i : vis[k++]);
+  render();
+}
+
 function close() { S.open = false; S.level = 'main'; S.focus = 'gear'; }
 function back() {
+  if (S.menu !== null) { S.focus = 'tile-' + S.menu; S.menu = null; return render(); }
+  if (S.moving !== null) { S.order = S.saved; S.focus = 'tile-' + S.moving; S.moving = null; S.saved = null; return render(); }
   if (!S.open) return;
   if (S.variant === 'C') { if (S.focus.startsWith('c-r-')) close(); else S.focus = 'c-r-' + S.cSec; }
   else if (S.level !== 'main') { const from = S.level; S.level = 'main'; S.focus = S.variant === 'A' ? (from === 'apps' ? 'a-apps' : 'a-wall') : 'b-apps'; }
@@ -360,15 +408,29 @@ const step = d => setVariant(order[(order.indexOf(S.variant) + d + order.length)
 
 document.addEventListener('keydown', e => {
   const map = { ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right' };
-  if (map[e.key]) { e.preventDefault(); return move(map[e.key]); }
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return ok(); }
+  if (map[e.key]) { e.preventDefault(); return S.moving !== null ? moveTile(map[e.key]) : move(map[e.key]); }
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault(); if (e.repeat) return;
+    // Appui long sur une tuile : menu. Appui court : ouvrir l'App.
+    if (!S.open && S.menu === null && S.moving === null && S.focus && S.focus.startsWith('tile-')) {
+      holdTimer = setTimeout(() => { holdTimer = null; openMenu(); }, 500); return;
+    }
+    return ok();
+  }
   if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); return back(); }
-  if (e.key === 'h' || e.key === 'H') { close(); return render(); }
+  if (e.key === 'h' || e.key === 'H') { if (S.moving !== null) back(); S.menu = null; close(); return render(); }
   if (e.key === '[') return step(-1);
   if (e.key === ']') return step(1);
   if (e.key === 'd' || e.key === 'D') { S.home = !S.home; return render(); }
 });
-stage.addEventListener('click', e => { const el = e.target.closest('[data-id]'); if (el && scope().contains(el)) { setFocus(el.dataset.id); ok(); } });
+stage.addEventListener('click', e => { if (e.target.closest('.crumb')) return back(); const el = e.target.closest('[data-id]'); if (el && scope().contains(el)) { setFocus(el.dataset.id); ok(); } });
+document.addEventListener('keyup', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && holdTimer) { clearTimeout(holdTimer); holdTimer = null; ok(); }
+});
+stage.addEventListener('contextmenu', e => {
+  const el = e.target.closest('.tile'); if (!el || S.open || S.moving !== null) return;
+  e.preventDefault(); S.menu = null; S.focus = el.dataset.id; openMenu();
+});
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('homeToggle').onclick = () => { S.home = !S.home; render(); };
