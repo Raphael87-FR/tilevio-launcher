@@ -24,8 +24,12 @@ The visual representation of an App in the Launcher, displaying its Android TV b
 _Avoid_: vignette
 
 **Settings**:
-The panel opened over the right side of the Launcher, from which the user chooses the Wallpaper, the Hidden Apps and the Default Home. The Launcher stays visible behind it.
+The panel opened over the right side of the Launcher, from which the user chooses the Wallpaper, the Hidden Apps and the Default Home, and opens the TV Settings. The Launcher stays visible behind it.
 _Avoid_: settings screen, settings menu, paramètres
+
+**TV Settings**:
+The TV's own system settings, outside Tilevio. Settings offers a shortcut to them.
+_Avoid_: Android settings, system settings
 
 **Wallpaper**:
 A static image or solid color chosen by the user and displayed behind the Tiles.
