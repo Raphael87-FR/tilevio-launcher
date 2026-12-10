@@ -156,7 +156,10 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                         val key = visibleApps.getOrNull(preferredTileIndex())?.key ?: return@focusProperties
                         val isTileVisible = gridState.layoutInfo.visibleItemsInfo.any { item -> item.key == key }
                         if (isTileVisible) {
-                            focusRequesters[key]?.let { down = it }
+                            focusRequesters[key]?.let { requester ->
+                                down = requester
+                                left = requester
+                            }
                         }
                     },
                 )
