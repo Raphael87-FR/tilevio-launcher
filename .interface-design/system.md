@@ -30,7 +30,8 @@ Base: 4dp
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `wallpaper-default` | `#171717` | Existing default Wallpaper; user-configurable |
+| `wallpaper-default` | `#1A1A1A` | Charcoal, the default Wallpaper; user-configurable |
+| `wallpaper-solid` | `#1A1A1A`, `#14223A`, `#14291E`, `#2B1830` | Charcoal, Ink blue, Forest green and Aubergine, in that order |
 | `foreground-on-wallpaper` | `#FFFFFF` | Clock and essential home-screen text |
 | `tile-surface` | Transparent | No added color behind App artwork |
 | `tile-border-resting` | Transparent | No permanent Tile frame |
@@ -103,8 +104,8 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 
 ### Wallpaper
 
-- Preserve the existing solid-color and imported-image choices.
-- Show the four colors and the image option in one row of thumbnails, with the focused name below.
+- Offer both kinds of Wallpaper: the solid colors listed in `wallpaper-solid` and an imported image.
+- Show the four colors (Charcoal, Ink blue, Forest green, Aubergine) and the image option in one row of thumbnails, with the focused name below.
 - Mark the active Wallpaper with a check mark. Use the white outline for remote focus.
 - Show the active image in the image thumbnail. Show a photo icon when a solid color is active.
 - Do not bundle or impose the landscape from the visual reference.

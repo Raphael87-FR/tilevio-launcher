@@ -136,7 +136,7 @@ class LauncherUiTest {
     fun launcherUsesDarkWallpaperByDefault() {
         launchLauncher()
 
-        assertEquals(0xFF171717.toInt(), wallpaperPixel())
+        assertEquals(0xFF1A1A1A.toInt(), wallpaperPixel())
     }
 
     @Test
@@ -150,7 +150,7 @@ class LauncherUiTest {
         val row = charcoal.fetchSemanticsNode().boundsInRoot
         composeRule.onNodeWithText("Charcoal").assertIsDisplayed()
 
-        for (label in listOf("Graphite", "Slate", "Warm Gray", "Choose image")) {
+        for (label in listOf("Ink blue", "Forest green", "Aubergine", "Choose image")) {
             composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
             val thumbnail = composeRule.onNodeWithContentDescription(label)
             thumbnail.assertIsDisplayed().assertIsFocused().assertIsNotSelected()
@@ -175,7 +175,7 @@ class LauncherUiTest {
             picker.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList(),
         )
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionLeft) }
-        composeRule.onNodeWithContentDescription("Warm Gray").assertIsFocused()
+        composeRule.onNodeWithContentDescription("Aubergine").assertIsFocused()
         completeSuccessfulImageSelection(picker, document)
 
         composeRule.onNodeWithContentDescription("Choose image").assertIsSelected().assertIsFocused()
@@ -242,18 +242,18 @@ class LauncherUiTest {
         val document = registerInvalidImage(testApplication, "content://example/invalid")
         launchLauncher()
         openSettings()
-        composeRule.onNodeWithContentDescription("Slate").requestFocus()
+        composeRule.onNodeWithContentDescription("Ink blue").requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         composeRule.waitForIdle()
-        val slateBehindPanel = wallpaperPixel()
+        val inkBlueBehindPanel = wallpaperPixel()
 
         completeImageSelection(openImagePicker(), document.uri)
 
         assertWallpaperImportFailure()
-        composeRule.onNodeWithContentDescription("Slate").assertIsSelected()
-        assertEquals(slateBehindPanel, wallpaperPixel())
+        composeRule.onNodeWithContentDescription("Ink blue").assertIsSelected()
+        assertEquals(inkBlueBehindPanel, wallpaperPixel())
         pressBack()
-        assertEquals(0xFF263238.toInt(), wallpaperPixel())
+        assertEquals(0xFF14223A.toInt(), wallpaperPixel())
     }
 
     @Test
@@ -284,14 +284,14 @@ class LauncherUiTest {
         val placeholderPixel = tilePixel("Choose image", xFraction = 0.5f, yFraction = 0.5f)
         completeSuccessfulImageSelection(openImagePicker(), document)
 
-        composeRule.onNodeWithContentDescription("Graphite").requestFocus()
+        composeRule.onNodeWithContentDescription("Forest green").requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         composeRule.onNodeWithContentDescription("Choose image").assertIsNotSelected()
         assertEquals(placeholderPixel, tilePixel("Choose image", xFraction = 0.5f, yFraction = 0.5f))
         pressBack()
         composeRule.activity.recreate()
 
-        awaitWallpaperPixel(0xFF292929.toInt())
+        awaitWallpaperPixel(0xFF14291E.toInt())
     }
 
     @Test
@@ -330,29 +330,29 @@ class LauncherUiTest {
         openSettings()
         val previousWallpaper = wallpaperPixel()
 
-        composeRule.onNodeWithContentDescription("Slate").requestFocus()
+        composeRule.onNodeWithContentDescription("Ink blue").requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
 
-        composeRule.onNodeWithContentDescription("Slate").assertIsSelected()
+        composeRule.onNodeWithContentDescription("Ink blue").assertIsSelected()
         assertTrue(wallpaperPixel() != previousWallpaper)
-        assertTrue(isDimmedColor(wallpaperPixel(), 0xFF263238.toInt()))
+        assertTrue(isDimmedColor(wallpaperPixel(), 0xFF14223A.toInt()))
         composeRule.onNodeWithText("Save").assertDoesNotExist()
         pressBack()
-        assertEquals(0xFF263238.toInt(), wallpaperPixel())
+        assertEquals(0xFF14223A.toInt(), wallpaperPixel())
     }
 
     @Test
     fun selectedWallpaperSurvivesActivityRecreation() {
         launchLauncher()
         openSettings()
-        composeRule.onNodeWithContentDescription("Warm Gray").requestFocus()
+        composeRule.onNodeWithContentDescription("Aubergine").requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
 
         composeRule.activity.recreate()
 
-        awaitWallpaperPixel(0xFF2D2A26.toInt())
+        awaitWallpaperPixel(0xFF2B1830.toInt())
         openSettings()
-        composeRule.onNodeWithContentDescription("Warm Gray").assertIsSelected().assertIsFocused()
+        composeRule.onNodeWithContentDescription("Aubergine").assertIsSelected().assertIsFocused()
     }
 
     @Test
@@ -690,7 +690,7 @@ class LauncherUiTest {
         testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
         launchLauncher()
 
-        assertEquals(0xFF171717.toInt(), tilePixel("Settings", xFraction = 0.5f, yFraction = 0.02f))
+        assertEquals(0xFF1A1A1A.toInt(), tilePixel("Settings", xFraction = 0.5f, yFraction = 0.02f))
 
         composeRule.onNodeWithContentDescription("Settings").requestFocus().assertIsFocused()
 
@@ -1132,10 +1132,10 @@ class LauncherUiTest {
         composeRule.onNodeWithText("Fond d’écran").assertIsDisplayed()
         composeRule.onNodeWithText("0 application masquée").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Anthracite").assertExists()
-        composeRule.onNodeWithContentDescription("Graphite").assertExists()
-        composeRule.onNodeWithContentDescription("Ardoise").requestFocus().assertIsFocused()
-        composeRule.onNodeWithText("Ardoise").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Gris chaud").assertExists()
+        composeRule.onNodeWithContentDescription("Vert forêt").assertExists()
+        composeRule.onNodeWithContentDescription("Bleu encre").requestFocus().assertIsFocused()
+        composeRule.onNodeWithText("Bleu encre").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Aubergine").assertExists()
         composeRule.onNodeWithText("Définir Tilevio comme écran d’accueil par défaut").assertExists()
         composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Choisir une image").requestFocus()
@@ -1214,7 +1214,7 @@ class LauncherUiTest {
         composeRule.onNodeWithContentDescription("Settings").requestFocus()
 
         assertEquals(Color.RED, tilePixel("Alpha", xFraction = 0.5f, yFraction = 0.02f))
-        assertEquals(0xFF171717.toInt(), tilePixel("Alpha", xFraction = 0.01f, yFraction = 0.01f))
+        assertEquals(0xFF1A1A1A.toInt(), tilePixel("Alpha", xFraction = 0.01f, yFraction = 0.01f))
     }
 
     @Test
@@ -1235,8 +1235,8 @@ class LauncherUiTest {
 
         assertEquals(Color.RED, tilePixel("Alpha", xFraction = 0.25f, yFraction = 0.5f))
         assertEquals(Color.BLUE, tilePixel("Alpha", xFraction = 0.75f, yFraction = 0.5f))
-        assertEquals(0xFF171717.toInt(), tilePixel("Alpha", xFraction = 0.5f, yFraction = 0.02f))
-        assertEquals(0xFF171717.toInt(), tilePixel("Alpha", xFraction = 0.5f, yFraction = 0.98f))
+        assertEquals(0xFF1A1A1A.toInt(), tilePixel("Alpha", xFraction = 0.5f, yFraction = 0.02f))
+        assertEquals(0xFF1A1A1A.toInt(), tilePixel("Alpha", xFraction = 0.5f, yFraction = 0.98f))
     }
 
     @Test
@@ -1251,8 +1251,8 @@ class LauncherUiTest {
         composeRule.onNodeWithContentDescription("Settings").requestFocus()
 
         assertEquals(Color.GREEN, tilePixel("Alpha", xFraction = 0.5f, yFraction = 0.5f))
-        assertEquals(0xFF171717.toInt(), tilePixel("Alpha", xFraction = 0.05f, yFraction = 0.5f))
-        assertEquals(0xFF171717.toInt(), tilePixel("Alpha", xFraction = 0.5f, yFraction = 0.02f))
+        assertEquals(0xFF1A1A1A.toInt(), tilePixel("Alpha", xFraction = 0.05f, yFraction = 0.5f))
+        assertEquals(0xFF1A1A1A.toInt(), tilePixel("Alpha", xFraction = 0.5f, yFraction = 0.02f))
     }
 
     @Test
