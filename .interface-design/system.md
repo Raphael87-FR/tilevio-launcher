@@ -110,7 +110,7 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 
 - Each Settings option is a full-width row of at least 52dp: label on the left, value and mark on the right.
 - Rows have no resting container or border. Remote focus fills the row with `settings-row-focused`; the text stays white.
-- A row that opens a deeper level ends with a chevron.
+- A row that opens a deeper level or a system screen (the Default Home request) ends with a chevron.
 
 ### Wallpaper
 

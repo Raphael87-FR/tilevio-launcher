@@ -43,7 +43,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -132,7 +131,7 @@ private fun ColumnScope.MainSettings(
         ) {
             RowLabel(stringResource(R.string.wallpaper))
             state.wallpaper?.let { selection ->
-                WallpaperPreview(selection, size = 14.dp, shape = CircleShape)
+                WallpaperPreview(selection, shape = CircleShape, modifier = Modifier.size(14.dp))
                 RowValue(stringResource(selection.labelRes))
             }
             Chevron()
@@ -208,9 +207,8 @@ private fun ColumnScope.WallpaperSettings(
             ) {
                 WallpaperPreview(
                     choice,
-                    width = 48.dp,
-                    height = 27.dp,
                     shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.size(width = 48.dp, height = 27.dp),
                 )
                 RowLabel(stringResource(choice.labelRes))
                 RadioMark(isSelected)
@@ -336,12 +334,10 @@ private fun RadioMark(selected: Boolean) {
 private fun WallpaperPreview(
     selection: WallpaperSelection,
     shape: Shape,
-    size: Dp = 0.dp,
-    width: Dp = size,
-    height: Dp = size,
+    modifier: Modifier,
 ) {
-    val modifier = Modifier
-        .size(width, height)
+    @Suppress("NAME_SHADOWING")
+    val modifier = modifier
         .clip(shape)
         .border(1.dp, Color.White.copy(alpha = 0.3f), shape)
     when (selection) {

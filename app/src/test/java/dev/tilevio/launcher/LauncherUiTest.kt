@@ -183,6 +183,24 @@ class LauncherUiTest {
     }
 
     @Test
+    fun leavingTheWallpaperLevelDoesNotShowThePreviewForAFrame() {
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        val charcoalBehindPanel = wallpaperPixel()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        composeRule.onNodeWithText("Ink blue").assertIsFocused()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        shadowOf(Looper.getMainLooper()).idle()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed()
+        assertEquals(charcoalBehindPanel, wallpaperPixel())
+    }
+
+    @Test
     fun homeClosesTheWallpaperLevelAndShowsTheSelectedWallpaper() {
         launchLauncher()
         openSettings()

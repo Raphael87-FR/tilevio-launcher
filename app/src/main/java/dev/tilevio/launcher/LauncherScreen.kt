@@ -77,6 +77,8 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     val closeSettings = {
         if (settingsLevel != null) {
             preferGearFocus = true
+            // Leaving now, so that no frame shows a previewed Wallpaper behind the closed panel.
+            state.previewWallpaper(null)
             settingsLevel = null
             returnedFromLevel = null
         }
@@ -84,6 +86,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     BackHandler {
         val level = settingsLevel
         if (level != null && level != SettingsLevel.Main) {
+            state.previewWallpaper(null)
             returnedFromLevel = level
             settingsLevel = SettingsLevel.Main
         } else {
@@ -217,7 +220,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 state = state,
                 level = level,
                 returnedFrom = returnedFromLevel,
-                onOpenLevel = { level -> settingsLevel = level },
+                onOpenLevel = { deeperLevel -> settingsLevel = deeperLevel },
                 onPickWallpaperImage = { pickWallpaperImage.launch(wallpaperImageTypes) },
                 isDefaultHome = defaultHome.isActive,
                 onActivateDefaultHome = activateDefaultHome,
