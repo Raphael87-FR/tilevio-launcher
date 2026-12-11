@@ -258,6 +258,48 @@ class LauncherStateTest {
     }
 
     @Test
+    fun previewedWallpaperIsDisplayedWithoutBeingSelected() {
+        val state = launcherState()
+
+        state.previewWallpaper(WallpaperSelection.Solid(Wallpaper.InkBlue))
+
+        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.displayedWallpaper)
+        assertEquals(WallpaperSelection.Solid(Wallpaper.Charcoal), state.wallpaper)
+        assertEquals(WallpaperSelection.Solid(Wallpaper.Charcoal), SharedPreferencesWallpaperStore(context).selection)
+
+        state.previewWallpaper(null)
+
+        assertEquals(WallpaperSelection.Solid(Wallpaper.Charcoal), state.displayedWallpaper)
+    }
+
+    @Test
+    fun importedImageCanBeSelectedAgainAfterASolidWallpaper() {
+        storeImage(Color.RED)
+        val state = launcherState(wallpaperStore = SharedPreferencesWallpaperStore(context))
+        state.selectWallpaper(Wallpaper.ForestGreen)
+
+        state.loadImportedImage()
+        val image = checkNotNull(state.importedImage)
+        assertColorNear(Color.RED, image.bitmap.getPixel(0, 0))
+        state.selectImportedImage()
+
+        assertSame(image, state.wallpaper)
+        assertSame(image, state.displayedWallpaper)
+        val stored = SharedPreferencesWallpaperStore(context).selection as WallpaperSelection.Image
+        assertColorNear(Color.RED, stored.bitmap.getPixel(0, 0))
+    }
+
+    @Test
+    fun importingAnImageMakesItTheImportedImage() {
+        val state = launcherState()
+        val document = registerTestImage(context, "content://example/wallpaper", solidImage(4, 4, Color.RED))
+
+        state.importWallpaperImage(document.uri, width = 1920, height = 1080)
+
+        assertSame(state.wallpaper, state.importedImage)
+    }
+
+    @Test
     fun importingAnImageAppliesItBoundedToTheRequestedSize() {
         val image = solidImage(3840, 2160, Color.RED)
         val document = registerTestImage(context, "content://example/wallpaper", image)

@@ -123,6 +123,30 @@ class SharedPreferencesWallpaperStoreTest {
     }
 
     @Test
+    fun importedImageStaysAvailableAfterASolidWallpaperAndCanBeSelectedAgain() {
+        val store = SharedPreferencesWallpaperStore(context)
+        assertNull(store.image)
+        assertNull(store.selectImage())
+        store.importImage(
+            registerTestImage(context, "content://example/wallpaper", solidImage(4, 4, Color.RED)).uri,
+            width = 1920,
+            height = 1080,
+        )
+        store.select(Wallpaper.ForestGreen)
+
+        val restoredStore = SharedPreferencesWallpaperStore(context)
+        assertColorNear(Color.RED, (restoredStore.image as WallpaperSelection.Image).bitmap.getPixel(0, 0))
+        assertEquals(WallpaperSelection.Solid(Wallpaper.ForestGreen), restoredStore.selection)
+
+        val selected = restoredStore.selectImage()
+
+        assertSame(restoredStore.image, selected)
+        assertSame(selected, restoredStore.selection)
+        val reopened = SharedPreferencesWallpaperStore(context).selection as WallpaperSelection.Image
+        assertColorNear(Color.RED, reopened.bitmap.getPixel(0, 0))
+    }
+
+    @Test
     fun solidWallpaperSelectedDuringAnImportWins() {
         val store = SharedPreferencesWallpaperStore(context)
         val document = registerTestImage(context, "content://example/wallpaper", solidImage(4, 4, Color.RED))

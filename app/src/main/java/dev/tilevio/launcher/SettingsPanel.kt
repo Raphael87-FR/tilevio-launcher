@@ -2,16 +2,18 @@ package dev.tilevio.launcher
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,11 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,29 +34,35 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal enum class SettingsLevel(val titleRes: Int) {
     Main(R.string.settings),
+    Wallpaper(R.string.wallpaper),
     Apps(R.string.apps),
 }
 
+/**
+ * The Settings panel at [level]. [returnedFrom] is the deeper level that Back just left,
+ * whose row on the main level takes the focus.
+ */
 @Composable
 internal fun SettingsPanel(
     state: LauncherState,
     level: SettingsLevel,
-    restoreAppsFocus: Boolean,
-    onOpenApps: () -> Unit,
+    returnedFrom: SettingsLevel?,
+    onOpenLevel: (SettingsLevel) -> Unit,
     onPickWallpaperImage: () -> Unit,
     isDefaultHome: Boolean,
     onActivateDefaultHome: () -> Unit,
@@ -66,24 +72,34 @@ internal fun SettingsPanel(
         modifier = modifier
             .fillMaxWidth(1f / 3)
             .fillMaxHeight()
-            .background(RemoteTokens.SettingsPanelSurface),
+            .background(RemoteTokens.SettingsPanelSurface)
+            .padding(top = 28.dp),
     ) {
+        if (level != SettingsLevel.Main) {
+            BasicText(
+                text = stringResource(R.string.settings),
+                modifier = Modifier.padding(horizontal = 32.dp),
+                style = TextStyle(color = RemoteTokens.SettingsSecondaryText, fontSize = 14.sp),
+            )
+        }
         BasicText(
             text = stringResource(level.titleRes),
-            modifier = Modifier.padding(32.dp),
+            modifier = Modifier.padding(start = 32.dp, end = 32.dp, bottom = 8.dp),
             style = TextStyle(color = Color.White, fontSize = 28.sp),
         )
-        if (level == SettingsLevel.Apps) {
-            AppsSettings(state)
-        } else {
-            MainSettings(
+        when (level) {
+            SettingsLevel.Main -> MainSettings(
                 state = state,
-                restoreAppsFocus = restoreAppsFocus,
-                onOpenApps = onOpenApps,
-                onPickWallpaperImage = onPickWallpaperImage,
+                returnedFrom = returnedFrom,
+                onOpenLevel = onOpenLevel,
                 isDefaultHome = isDefaultHome,
                 onActivateDefaultHome = onActivateDefaultHome,
             )
+            SettingsLevel.Wallpaper -> WallpaperSettings(
+                state = state,
+                onPickWallpaperImage = onPickWallpaperImage,
+            )
+            SettingsLevel.Apps -> AppsSettings(state)
         }
     }
 }
@@ -91,93 +107,252 @@ internal fun SettingsPanel(
 @Composable
 private fun ColumnScope.MainSettings(
     state: LauncherState,
-    restoreAppsFocus: Boolean,
-    onOpenApps: () -> Unit,
-    onPickWallpaperImage: () -> Unit,
+    returnedFrom: SettingsLevel?,
+    onOpenLevel: (SettingsLevel) -> Unit,
     isDefaultHome: Boolean,
     onActivateDefaultHome: () -> Unit,
 ) {
-    val activationFocusRequester = remember { FocusRequester() }
+    val wallpaperFocusRequester = remember { FocusRequester() }
     val appsFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(isDefaultHome, restoreAppsFocus) {
+    val activationFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(isDefaultHome, returnedFrom) {
         val focusRequester = when {
-            restoreAppsFocus -> appsFocusRequester
+            returnedFrom == SettingsLevel.Wallpaper -> wallpaperFocusRequester
+            returnedFrom == SettingsLevel.Apps -> appsFocusRequester
             !isDefaultHome -> activationFocusRequester
-            else -> return@LaunchedEffect
+            else -> wallpaperFocusRequester
         }
         withFrameNanos { }
         focusRequester.requestFocus()
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .weight(1f)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 32.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        BasicText(
-            text = stringResource(R.string.wallpaper),
-            style = TextStyle(color = Color.White, fontSize = 20.sp),
-        )
-        WallpaperThumbnails(
-            selection = state.wallpaper,
-            requestInitialFocus = isDefaultHome && !restoreAppsFocus,
-            onSelectWallpaper = state::selectWallpaper,
-            onChooseImage = { state.chooseWallpaperImage(onPickWallpaperImage) },
-        )
-        val hiddenCount = state.hiddenApps.size
-        Action(
-            onClick = onOpenApps,
-            focusRequester = appsFocusRequester,
-            modifier = Modifier.fillMaxWidth(),
-        ) { actionModifier ->
-            Column(modifier = actionModifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                BasicText(
-                    text = stringResource(R.string.apps),
-                    style = TextStyle(color = Color.White, fontSize = 20.sp),
-                )
-                BasicText(
-                    text = pluralStringResource(R.plurals.hidden_app_count, hiddenCount, hiddenCount),
-                    style = TextStyle(color = Color.White, fontSize = 16.sp),
-                )
+    SettingsList(modifier = Modifier.weight(1f)) {
+        SettingsRow(
+            onClick = { onOpenLevel(SettingsLevel.Wallpaper) },
+            focusRequester = wallpaperFocusRequester,
+        ) {
+            RowLabel(stringResource(R.string.wallpaper))
+            state.wallpaper?.let { selection ->
+                WallpaperPreview(selection, size = 14.dp, shape = CircleShape)
+                RowValue(stringResource(selection.labelRes))
             }
+            Chevron()
         }
-        if (isDefaultHome) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_check),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                BasicText(
-                    text = stringResource(R.string.default_home_active),
-                    style = TextStyle(color = Color.White, fontSize = 16.sp),
-                )
-            }
-        } else {
-            TextAction(
-                text = stringResource(R.string.set_default_home),
+        SettingsRow(
+            onClick = { onOpenLevel(SettingsLevel.Apps) },
+            focusRequester = appsFocusRequester,
+        ) {
+            RowLabel(stringResource(R.string.apps))
+            val hiddenCount = state.hiddenApps.size
+            RowValue(
+                if (hiddenCount == 0) {
+                    stringResource(R.string.all_apps_visible)
+                } else {
+                    pluralStringResource(R.plurals.hidden_app_count, hiddenCount, hiddenCount)
+                },
+            )
+            Chevron()
+        }
+        if (!isDefaultHome) {
+            SettingsRow(
                 onClick = onActivateDefaultHome,
                 focusRequester = activationFocusRequester,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            ) {
+                RowLabel(stringResource(R.string.set_default_home))
+                Chevron()
+            }
         }
     }
     BasicText(
         text = stringResource(R.string.version, BuildConfig.VERSION_NAME),
-        modifier = Modifier
-            .align(Alignment.CenterHorizontally)
-            .padding(24.dp),
-        style = TextStyle(color = Color.White, fontSize = 14.sp),
+        modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
+        style = TextStyle(color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp),
     )
+}
+
+/**
+ * The Wallpaper choices. Focusing one previews it behind the Tiles, OK selects it, and leaving
+ * the level shows the selected Wallpaper again.
+ */
+@Composable
+private fun ColumnScope.WallpaperSettings(
+    state: LauncherState,
+    onPickWallpaperImage: () -> Unit,
+) {
+    DisposableEffect(state) {
+        state.loadImportedImage()
+        onDispose { state.previewWallpaper(null) }
+    }
+    val image = state.importedImage
+    val selection = state.wallpaper
+    // Until a stored image is known, nothing is selected: the import action takes the focus.
+    val focusedChoice: WallpaperSelection? = selection?.takeIf { it !is WallpaperSelection.Image || image != null }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(focusedChoice) {
+        withFrameNanos { }
+        focusRequester.requestFocus()
+    }
+    SettingsList(modifier = Modifier.weight(1f)) {
+        val choices = Wallpaper.entries.map(WallpaperSelection::Solid) + listOfNotNull(image)
+        choices.forEach { choice ->
+            val isSelected = choice == selection
+            SettingsRow(
+                onClick = {
+                    when (choice) {
+                        is WallpaperSelection.Solid -> state.selectWallpaper(choice.wallpaper)
+                        is WallpaperSelection.Image -> state.selectImportedImage()
+                    }
+                },
+                focusRequester = focusRequester.takeIf { choice == focusedChoice },
+                onFocusChange = { focused -> if (focused) state.previewWallpaper(choice) },
+                selected = isSelected,
+            ) {
+                WallpaperPreview(
+                    choice,
+                    width = 48.dp,
+                    height = 27.dp,
+                    shape = RoundedCornerShape(6.dp),
+                )
+                RowLabel(stringResource(choice.labelRes))
+                RadioMark(isSelected)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .height(1.dp)
+                .background(RemoteTokens.SettingsDivider),
+        )
+        SettingsRow(
+            onClick = { state.chooseWallpaperImage(onPickWallpaperImage) },
+            focusRequester = focusRequester.takeIf { focusedChoice == null },
+            onFocusChange = { focused -> if (focused) state.previewWallpaper(null) },
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_photo),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp).alpha(0.66f),
+            )
+            RowLabel(
+                stringResource(if (image == null) R.string.import_wallpaper_image else R.string.change_wallpaper_image),
+            )
+        }
+    }
+    BasicText(
+        text = stringResource(R.string.wallpaper_preview_hint),
+        modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
+        style = TextStyle(color = RemoteTokens.SettingsSecondaryText, fontSize = 14.sp),
+    )
+}
+
+private val WallpaperSelection.labelRes: Int
+    get() = when (this) {
+        is WallpaperSelection.Solid -> wallpaper.labelRes
+        is WallpaperSelection.Image -> R.string.wallpaper_custom_image
+    }
+
+@Composable
+private fun SettingsList(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        content = content,
+    )
+}
+
+/** A full-width Settings row: no resting container, a translucent fill under the remote focus. */
+@Composable
+private fun SettingsRow(
+    onClick: () -> Unit,
+    focusRequester: FocusRequester?,
+    onFocusChange: (focused: Boolean) -> Unit = {},
+    selected: Boolean? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .remoteInteractive(
+                onActivate = onClick,
+                focusStyle = { focused -> settingsRowFocus(focused) },
+                focusRequester = focusRequester,
+                onFocusChange = onFocusChange,
+                selected = selected,
+                mergeDescendants = true,
+            )
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+private fun RowScope.RowLabel(text: String) {
+    BasicText(
+        text = text,
+        modifier = Modifier.weight(1f),
+        style = TextStyle(color = Color.White, fontSize = 18.sp),
+    )
+}
+
+@Composable
+private fun RowValue(text: String) {
+    BasicText(
+        text = text,
+        style = TextStyle(color = RemoteTokens.SettingsSecondaryText, fontSize = 16.sp),
+    )
+}
+
+@Composable
+private fun Chevron() {
+    Image(
+        painter = painterResource(R.drawable.ic_chevron_right),
+        contentDescription = null,
+        modifier = Modifier.size(20.dp).alpha(0.6f),
+    )
+}
+
+@Composable
+private fun RadioMark(selected: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .border(2.dp, if (selected) Color.White else Color.White.copy(alpha = 0.45f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Box(modifier = Modifier.size(10.dp).background(Color.White, CircleShape))
+        }
+    }
+}
+
+/** A small sample of [selection]: its colour, or the image cropped to fill. */
+@Composable
+private fun WallpaperPreview(
+    selection: WallpaperSelection,
+    shape: Shape,
+    size: Dp = 0.dp,
+    width: Dp = size,
+    height: Dp = size,
+) {
+    val modifier = Modifier
+        .size(width, height)
+        .clip(shape)
+        .border(1.dp, Color.White.copy(alpha = 0.3f), shape)
+    when (selection) {
+        is WallpaperSelection.Solid -> Box(modifier = modifier.background(selection.wallpaper.color))
+        is WallpaperSelection.Image -> Image(
+            bitmap = selection.bitmap.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable
@@ -250,199 +425,24 @@ private fun AppVisibilityOption(
 }
 
 @Composable
-private fun WallpaperThumbnails(
-    selection: WallpaperSelection?,
-    requestInitialFocus: Boolean,
-    onSelectWallpaper: (Wallpaper) -> Unit,
-    onChooseImage: () -> Unit,
-) {
-    val wallpaperFocusRequester = remember { FocusRequester() }
-    val imageLabelRes = R.string.choose_wallpaper_image
-    val selectedLabelRes = when (selection) {
-        is WallpaperSelection.Solid -> selection.wallpaper.labelRes
-        is WallpaperSelection.Image -> imageLabelRes
-        null -> null
-    }
-    // A stored image can receive focus before its bitmap is ready.
-    val focusLabelRes = selectedLabelRes ?: imageLabelRes
-    LaunchedEffect(requestInitialFocus, focusLabelRes) {
-        if (requestInitialFocus) {
-            withFrameNanos { }
-            wallpaperFocusRequester.requestFocus()
-        }
-    }
-    var focusedLabelRes by remember { mutableStateOf<Int?>(null) }
-    val onFocusChange: (Int, Boolean) -> Unit = { labelRes, focused ->
-        if (focused) {
-            focusedLabelRes = labelRes
-        } else if (focusedLabelRes == labelRes) {
-            focusedLabelRes = null
-        }
-    }
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Wallpaper.entries.forEach { wallpaper ->
-                val isSelected = selectedLabelRes == wallpaper.labelRes
-                WallpaperThumbnail(
-                    labelRes = wallpaper.labelRes,
-                    color = wallpaper.color,
-                    isSelected = isSelected,
-                    focusRequester = wallpaperFocusRequester.takeIf { focusLabelRes == wallpaper.labelRes },
-                    onFocusChange = onFocusChange,
-                    onClick = { onSelectWallpaper(wallpaper) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            val image = selection as? WallpaperSelection.Image
-            WallpaperThumbnail(
-                labelRes = imageLabelRes,
-                color = RemoteTokens.ControlSurface,
-                isSelected = image != null,
-                focusRequester = wallpaperFocusRequester.takeIf { focusLabelRes == imageLabelRes },
-                onFocusChange = onFocusChange,
-                onClick = onChooseImage,
-                modifier = Modifier.weight(1f),
-            ) {
-                if (image != null) {
-                    // Leave a dark edge inside the white focus outline on bright images.
-                    val inset = RemoteTokens.ControlBorderFocusedWidth + 2.dp
-                    Image(
-                        bitmap = image.bitmap.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .matchParentSize()
-                            .padding(inset)
-                            .clip(RoundedCornerShape(RemoteTokens.ControlCornerRadius - inset)),
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(R.drawable.ic_photo),
-                        contentDescription = null,
-                        modifier = Modifier.align(Alignment.Center).size(24.dp),
-                    )
-                }
-            }
-        }
-        BasicText(
-            text = focusedLabelRes?.let { stringResource(it) }.orEmpty(),
-            style = TextStyle(color = Color.White, fontSize = 18.sp),
-        )
-    }
-}
-
-@Composable
-private fun WallpaperThumbnail(
-    labelRes: Int,
-    color: Color,
-    isSelected: Boolean,
-    focusRequester: FocusRequester?,
-    onFocusChange: (Int, Boolean) -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit = {},
-) {
-    val label = stringResource(labelRes)
-    Box(
-        modifier = modifier
-            .aspectRatio(4f / 3)
-            .remoteInteractive(
-                onActivate = onClick,
-                focusStyle = { focused -> controlFrame(highlighted = focused, surface = color) },
-                focusRequester = focusRequester,
-                onFocusChange = { focused -> onFocusChange(labelRes, focused) },
-                selected = isSelected,
-            )
-            .semantics { contentDescription = label }
-            .clip(RoundedCornerShape(RemoteTokens.ControlCornerRadius)),
-    ) {
-        content()
-        if (isSelected) {
-            Image(
-                painter = painterResource(R.drawable.ic_check),
-                contentDescription = null,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(4.dp)
-                    .size(18.dp)
-                    .background(Color.Black, CircleShape)
-                    .padding(2.dp),
-            )
-        }
-    }
-}
-
-@Composable
 fun SettingsAction(
     onClick: () -> Unit,
     focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    Action(
-        onClick = onClick,
-        focusRequester = focusRequester,
-        hasContainer = false,
-        modifier = modifier.size(48.dp),
-        enabled = enabled,
-    ) { actionModifier ->
-        Image(
-            painter = painterResource(R.drawable.ic_settings),
-            contentDescription = stringResource(R.string.settings),
-            modifier = actionModifier.padding(12.dp),
-        )
-    }
-}
-
-@Composable
-fun TextAction(
-    text: String,
-    onClick: () -> Unit,
-    focusRequester: FocusRequester,
-    modifier: Modifier = Modifier,
-) {
-    Action(
-        onClick = onClick,
-        focusRequester = focusRequester,
-        modifier = modifier,
-    ) { actionModifier ->
-        BasicText(
-            text = text,
-            modifier = actionModifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            style = TextStyle(color = Color.White, fontSize = 20.sp),
-        )
-    }
-}
-
-@Composable
-private fun Action(
-    onClick: () -> Unit,
-    focusRequester: FocusRequester,
-    hasContainer: Boolean = true,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    content: @Composable (Modifier) -> Unit,
-) {
-    content(
-        modifier.remoteInteractive(
-            onActivate = onClick,
-            focusStyle = { focused ->
-                controlFrame(
-                    highlighted = focused,
-                    restingBorder = hasContainer,
-                    surface = RemoteTokens.ControlSurface.takeIf { hasContainer },
-                )
-            },
-            focusRequester = focusRequester,
-            mergeDescendants = true,
-            enabled = enabled,
-        ),
+    Image(
+        painter = painterResource(R.drawable.ic_settings),
+        contentDescription = stringResource(R.string.settings),
+        modifier = modifier
+            .size(48.dp)
+            .remoteInteractive(
+                onActivate = onClick,
+                focusStyle = { focused -> controlFrame(highlighted = focused, restingBorder = false, surface = null) },
+                focusRequester = focusRequester,
+                mergeDescendants = true,
+                enabled = enabled,
+            )
+            .padding(12.dp),
     )
 }

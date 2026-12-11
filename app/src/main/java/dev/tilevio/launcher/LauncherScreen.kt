@@ -64,7 +64,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     val state = remember(dependencies, scope) { LauncherState(dependencies, scope) }
     var settingsLevel by remember { mutableStateOf<SettingsLevel?>(null) }
     val isSettingsVisible = settingsLevel != null
-    var restoreAppsFocus by remember { mutableStateOf(false) }
+    var returnedFromLevel by remember { mutableStateOf<SettingsLevel?>(null) }
     var preferGearFocus by remember { mutableStateOf(false) }
     var pickedWallpaperImage by remember { mutableStateOf<Uri?>(null) }
 
@@ -78,12 +78,13 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
         if (settingsLevel != null) {
             preferGearFocus = true
             settingsLevel = null
-            restoreAppsFocus = false
+            returnedFromLevel = null
         }
     }
     BackHandler {
-        if (settingsLevel == SettingsLevel.Apps) {
-            restoreAppsFocus = true
+        val level = settingsLevel
+        if (level != null && level != SettingsLevel.Main) {
+            returnedFromLevel = level
             settingsLevel = SettingsLevel.Main
         } else {
             closeSettings()
@@ -125,7 +126,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             state.importWallpaperImage(uri = uri, width = constraints.maxWidth, height = constraints.maxHeight)
             pickedWallpaperImage = null
         }
-        when (val currentWallpaper = state.wallpaper) {
+        when (val currentWallpaper = state.displayedWallpaper) {
             is WallpaperSelection.Solid -> Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -215,8 +216,8 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             SettingsPanel(
                 state = state,
                 level = level,
-                restoreAppsFocus = restoreAppsFocus,
-                onOpenApps = { settingsLevel = SettingsLevel.Apps },
+                returnedFrom = returnedFromLevel,
+                onOpenLevel = { level -> settingsLevel = level },
                 onPickWallpaperImage = { pickWallpaperImage.launch(wallpaperImageTypes) },
                 isDefaultHome = defaultHome.isActive,
                 onActivateDefaultHome = activateDefaultHome,

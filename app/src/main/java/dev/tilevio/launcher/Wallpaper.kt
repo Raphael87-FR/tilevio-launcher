@@ -47,6 +47,12 @@ interface WallpaperStore {
 
     fun select(wallpaper: Wallpaper)
 
+    /** The last imported image, selected or not, or null when none was imported. May decode it. */
+    val image: WallpaperSelection.Image?
+
+    /** Selects the last imported image again and returns it, or returns null when none was imported. May decode it. */
+    fun selectImage(): WallpaperSelection.Image?
+
     /**
      * Calls [onChange] after every change of the selection, from whichever thread made it, until the returned
      * function is called. This includes an import that completes after its caller is gone. Read the new selection
@@ -66,6 +72,7 @@ class SharedPreferencesWallpaperStore(private val context: Context) : WallpaperS
     private val imageFile = File(context.filesDir, "wallpaper-image")
     private val lock = Any()
     private var cachedSelection: WallpaperSelection? = null
+    private var cachedImage: WallpaperSelection.Image? = null
     private val watchers = CopyOnWriteArrayList<() -> Unit>()
     /** Incremented by every choice, so that an import can tell whether a later choice superseded it. */
     private var choiceCount = 0L
@@ -74,7 +81,19 @@ class SharedPreferencesWallpaperStore(private val context: Context) : WallpaperS
         get() {
             synchronized(lock) { cachedSelection }?.let { selection -> return selection }
             val selection = readSelection()
-            return synchronized(lock) { cachedSelection ?: selection.also { cachedSelection = it } }
+            return synchronized(lock) {
+                cachedSelection ?: selection.also {
+                    cachedSelection = it
+                    if (it is WallpaperSelection.Image) cachedImage = it
+                }
+            }
+        }
+
+    override val image: WallpaperSelection.Image?
+        get() {
+            synchronized(lock) { cachedImage }?.let { image -> return image }
+            val image = readImage() ?: return null
+            return synchronized(lock) { cachedImage ?: image.also { cachedImage = it } }
         }
 
     override val knownSelection: WallpaperSelection?
@@ -87,6 +106,17 @@ class SharedPreferencesWallpaperStore(private val context: Context) : WallpaperS
         }
     }
 
+    override fun selectImage(): WallpaperSelection.Image? {
+        val decoded = image ?: return null
+        synchronized(lock) {
+            // An import that completed meanwhile replaced the image.
+            val current = cachedImage ?: decoded
+            choiceCount++
+            update(current)
+            return current
+        }
+    }
+
     override fun watchSelection(onChange: () -> Unit): () -> Unit {
         watchers += onChange
         return { watchers -= onChange }
@@ -94,9 +124,12 @@ class SharedPreferencesWallpaperStore(private val context: Context) : WallpaperS
 
     private fun readSelection(): WallpaperSelection {
         return readSolidSelection()
-            ?: BitmapFactory.decodeFile(imageFile.absolutePath)?.let(WallpaperSelection::Image)
+            ?: readImage()
             ?: WallpaperSelection.Solid(Wallpaper.Charcoal)
     }
+
+    private fun readImage(): WallpaperSelection.Image? =
+        BitmapFactory.decodeFile(imageFile.absolutePath)?.let(WallpaperSelection::Image)
 
     /** Null when an image is selected. */
     private fun readSolidSelection(): WallpaperSelection.Solid? {
@@ -144,6 +177,7 @@ class SharedPreferencesWallpaperStore(private val context: Context) : WallpaperS
         }
         preferences.edit().putString("selected", id).apply()
         cachedSelection = selection
+        if (selection is WallpaperSelection.Image) cachedImage = selection
         watchers.forEach { onChange -> onChange() }
     }
 
