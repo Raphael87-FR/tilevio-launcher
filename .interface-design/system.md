@@ -104,7 +104,7 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 
 ### Wallpaper
 
-- Preserve the existing solid-color and imported-image choices.
+- Offer both kinds of Wallpaper: the solid colors listed in `wallpaper-solid` and an imported image.
 - Show the four colors (Charcoal, Ink blue, Forest green, Aubergine) and the image option in one row of thumbnails, with the focused name below.
 - Mark the active Wallpaper with a check mark. Use the white outline for remote focus.
 - Show the active image in the image thumbnail. Show a photo icon when a solid color is active.
