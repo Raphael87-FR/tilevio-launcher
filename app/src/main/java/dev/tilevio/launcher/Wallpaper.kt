@@ -24,10 +24,10 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 enum class Wallpaper(val id: String, val color: Color, val labelRes: Int) {
-    Charcoal("charcoal", Color(0xFF171717), R.string.wallpaper_charcoal),
-    Graphite("graphite", Color(0xFF292929), R.string.wallpaper_graphite),
-    Slate("slate", Color(0xFF263238), R.string.wallpaper_slate),
-    WarmGray("warm_gray", Color(0xFF2D2A26), R.string.wallpaper_warm_gray),
+    Charcoal("charcoal", Color(0xFF1A1A1A), R.string.wallpaper_charcoal),
+    InkBlue("ink_blue", Color(0xFF14223A), R.string.wallpaper_ink_blue),
+    ForestGreen("forest_green", Color(0xFF14291E), R.string.wallpaper_forest_green),
+    Aubergine("aubergine", Color(0xFF2B1830), R.string.wallpaper_aubergine),
 }
 
 /** The image types an import can decode: those [BitmapRegionDecoder] reads. */

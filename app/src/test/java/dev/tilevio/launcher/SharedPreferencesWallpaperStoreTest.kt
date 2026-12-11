@@ -40,12 +40,22 @@ class SharedPreferencesWallpaperStoreTest {
     }
 
     @Test
+    fun storedIdentifierOfARemovedWallpaperShowsCharcoal() {
+        context.getSharedPreferences("wallpaper", Context.MODE_PRIVATE)
+            .edit()
+            .putString("selected", "slate")
+            .commit()
+
+        assertEquals(WallpaperSelection.Solid(Wallpaper.Charcoal), SharedPreferencesWallpaperStore(context).selection)
+    }
+
+    @Test
     fun freshStoreRestoresSelectedWallpaper() {
-        SharedPreferencesWallpaperStore(context).select(Wallpaper.Slate)
+        SharedPreferencesWallpaperStore(context).select(Wallpaper.InkBlue)
 
         val restoredStore = SharedPreferencesWallpaperStore(context)
 
-        assertEquals(WallpaperSelection.Solid(Wallpaper.Slate), restoredStore.selection)
+        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), restoredStore.selection)
     }
 
     @Test
@@ -85,16 +95,16 @@ class SharedPreferencesWallpaperStoreTest {
         val selections = mutableListOf<WallpaperSelection?>()
         val unwatch = store.watchSelection { selections += store.knownSelection }
 
-        store.select(Wallpaper.Slate)
+        store.select(Wallpaper.InkBlue)
         val imported = store.importImage(
             registerTestImage(context, "content://example/wallpaper", solidImage(4, 4, Color.RED)).uri,
             width = 1920,
             height = 1080,
         )
         unwatch()
-        store.select(Wallpaper.Graphite)
+        store.select(Wallpaper.ForestGreen)
 
-        assertEquals(listOf(WallpaperSelection.Solid(Wallpaper.Slate), imported), selections)
+        assertEquals(listOf(WallpaperSelection.Solid(Wallpaper.InkBlue), imported), selections)
     }
 
     @Test
@@ -106,23 +116,23 @@ class SharedPreferencesWallpaperStoreTest {
             height = 1080,
         )
 
-        store.select(Wallpaper.Graphite)
+        store.select(Wallpaper.ForestGreen)
 
-        assertEquals(WallpaperSelection.Solid(Wallpaper.Graphite), store.selection)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.Graphite), SharedPreferencesWallpaperStore(context).selection)
+        assertEquals(WallpaperSelection.Solid(Wallpaper.ForestGreen), store.selection)
+        assertEquals(WallpaperSelection.Solid(Wallpaper.ForestGreen), SharedPreferencesWallpaperStore(context).selection)
     }
 
     @Test
     fun solidWallpaperSelectedDuringAnImportWins() {
         val store = SharedPreferencesWallpaperStore(context)
         val document = registerTestImage(context, "content://example/wallpaper", solidImage(4, 4, Color.RED))
-        document.onOpen = { store.select(Wallpaper.Slate) }
+        document.onOpen = { store.select(Wallpaper.InkBlue) }
 
         val imported = store.importImage(document.uri, width = 1920, height = 1080)
 
         assertNull(imported)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.Slate), store.selection)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.Slate), SharedPreferencesWallpaperStore(context).selection)
+        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), store.selection)
+        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), SharedPreferencesWallpaperStore(context).selection)
         assertEquals(emptyList<String>(), wallpaperFileNames())
     }
 
@@ -237,21 +247,21 @@ class SharedPreferencesWallpaperStoreTest {
         SharedPreferencesWallpaperStore(context).importImage(uri, width = 1920, height = 1080)
 
         val restored = SharedPreferencesWallpaperStore(context).selection as WallpaperSelection.Image
-        assertColorNear(0xFF171717.toInt(), restored.bitmap.getPixel(0, 0))
+        assertColorNear(0xFF1A1A1A.toInt(), restored.bitmap.getPixel(0, 0))
     }
 
     @Test
     fun failedImportKeepsThePreviousWallpaper() {
         val store = SharedPreferencesWallpaperStore(context)
-        store.select(Wallpaper.Slate)
+        store.select(Wallpaper.InkBlue)
         val uri = registerInvalidImage(context, "content://example/invalid").uri
 
         assertThrows(IOException::class.java) {
             store.importImage(uri, width = 1920, height = 1080)
         }
 
-        assertEquals(WallpaperSelection.Solid(Wallpaper.Slate), store.selection)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.Slate), SharedPreferencesWallpaperStore(context).selection)
+        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), store.selection)
+        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), SharedPreferencesWallpaperStore(context).selection)
     }
 
     private fun wallpaperFileNames(): List<String> =

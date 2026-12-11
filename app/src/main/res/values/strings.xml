@@ -16,9 +16,9 @@
     <string name="default_home_active">Default home active</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="wallpaper_charcoal">Charcoal</string>
-    <string name="wallpaper_graphite">Graphite</string>
-    <string name="wallpaper_slate">Slate</string>
-    <string name="wallpaper_warm_gray">Warm Gray</string>
+    <string name="wallpaper_ink_blue">Ink blue</string>
+    <string name="wallpaper_forest_green">Forest green</string>
+    <string name="wallpaper_aubergine">Aubergine</string>
     <string name="choose_wallpaper_image">Choose image</string>
     <string name="wallpaper_import_failure">Couldn\'t use that image. Your previous Wallpaper was kept.</string>
     <string name="version">Version %1$s</string>
