@@ -39,10 +39,7 @@ internal object RemoteTokens {
     val TileFocusOutlineWidth = 4.dp
     val TileFocusContrastWidth = 2.dp
 
-    val ControlBorderResting = Color(0xFF666666)
     val ControlBorderFocused = Color.White
-    val ControlSurface = Color(0xFF292929)
-    val ControlBorderRestingWidth = 1.dp
     val ControlBorderFocusedWidth = 3.dp
     val ControlCornerRadius = 8.dp
 
@@ -129,36 +126,17 @@ internal fun Modifier.tileFocusOutline(focused: Boolean): Modifier = drawWithCon
     }
 }
 
-/**
- * Settings control frame: a border that thickens and turns white when [highlighted],
- * over an optional [surface].
- */
-internal fun Modifier.controlFrame(
-    highlighted: Boolean,
-    restingBorder: Boolean = true,
-    surface: Color? = RemoteTokens.ControlSurface,
-): Modifier {
-    val shape = RoundedCornerShape(RemoteTokens.ControlCornerRadius)
-    val borderModifier = if (restingBorder || highlighted) {
-        Modifier.border(
-            width = if (highlighted) {
-                RemoteTokens.ControlBorderFocusedWidth
-            } else {
-                RemoteTokens.ControlBorderRestingWidth
-            },
-            color = if (highlighted) {
-                RemoteTokens.ControlBorderFocused
-            } else {
-                RemoteTokens.ControlBorderResting
-            },
-            shape = shape,
+/** Settings gear frame: a white outline while [highlighted], nothing at rest. */
+internal fun Modifier.controlFrame(highlighted: Boolean): Modifier =
+    if (highlighted) {
+        border(
+            width = RemoteTokens.ControlBorderFocusedWidth,
+            color = RemoteTokens.ControlBorderFocused,
+            shape = RoundedCornerShape(RemoteTokens.ControlCornerRadius),
         )
     } else {
-        Modifier
+        this
     }
-    val surfaceModifier = if (surface != null) Modifier.background(surface, shape) else Modifier
-    return this.then(borderModifier).then(surfaceModifier)
-}
 
 /** Settings row focus: a translucent white fill, with no resting container or border. */
 internal fun Modifier.settingsRowFocus(focused: Boolean): Modifier =

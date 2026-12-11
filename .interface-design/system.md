@@ -43,9 +43,7 @@ Base: 4dp
 | `settings-row-focused` | White at 16% opacity | Fill of the Settings row with remote focus; its text stays white |
 | `settings-secondary-text` | White at 66% opacity | Row values, the breadcrumb and hints in Settings |
 | `settings-divider` | White at 14% opacity | Divider between Wallpaper choices and the import action |
-| `control-surface` | `#292929` | Apps level row container (until the Apps level becomes rows) |
-| `control-border-resting` | `#666666` | Apps level row at rest (1dp) |
-| `control-border-focused` | `#FFFFFF` | Apps level row and gear with remote focus (3dp) |
+| `control-border-focused` | `#FFFFFF` | Gear with remote focus (3dp) |
 
 App banners and icons retain their original colors. Do not assign per-App brand colors or place artwork on invented card backgrounds.
 
@@ -124,8 +122,8 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 ### Apps
 
 - Show the Hidden App count on the Apps row in Settings, or "All visible" when no App is hidden.
-- Open a scrollable Apps level in the same panel, in Launcher order. Each row shows the App icon, name and an eye for visibility. Dim the content and cross out the eye for Hidden Apps.
-- Keep the white focus outline at full opacity. Back returns focus to the Apps row.
+- Open a scrollable Apps level in the same panel, in Launcher order. Each App is a Settings row: icon, name, a "Shown" or "Hidden" value and a switch, on while the App is shown. Dim the row's content, not its focus fill, for Hidden Apps.
+- OK toggles the App at once; its Tile appears or disappears behind the panel. Back returns focus to the Apps row with the updated count.
 
 ### Default Home and version
 

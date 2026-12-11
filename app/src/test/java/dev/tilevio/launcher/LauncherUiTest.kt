@@ -1526,8 +1526,8 @@ class LauncherUiTest {
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
     }
 
-    private fun visibilityState(label: String): SemanticsMatcher =
-        SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, label)
+    /** The App row's visible "Shown" or "Hidden" label, next to its switch. */
+    private fun visibilityState(label: String): SemanticsMatcher = hasText(label)
 
     private fun changeAppVisibility(label: String) {
         focusAppInSettings(label)

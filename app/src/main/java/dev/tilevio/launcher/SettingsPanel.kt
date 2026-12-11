@@ -40,8 +40,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -363,12 +361,12 @@ private fun AppsSettings(state: LauncherState) {
     }
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 32.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         itemsIndexed(state.apps, key = { _, app -> app.key }) { index, app ->
             val isHidden = app in state.hiddenApps
-            AppVisibilityOption(
+            AppVisibilityRow(
                 app = app,
                 isHidden = isHidden,
                 focusRequester = firstAppFocusRequester.takeIf { index == 0 },
@@ -378,44 +376,50 @@ private fun AppsSettings(state: LauncherState) {
     }
 }
 
+/** An App row: icon, name, "Shown" or "Hidden" and a switch, its content dimmed while Hidden. */
 @Composable
-private fun AppVisibilityOption(
+private fun AppVisibilityRow(
     app: App,
     isHidden: Boolean,
     focusRequester: FocusRequester?,
     onClick: () -> Unit,
 ) {
-    val visibility = stringResource(if (isHidden) R.string.hidden else R.string.shown)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .remoteInteractive(
-                onActivate = onClick,
-                focusStyle = { focused -> controlFrame(highlighted = focused) },
-                focusRequester = focusRequester,
-                selected = isHidden,
-                mergeDescendants = true,
-            )
-            .semantics { stateDescription = visibility }
-            .alpha(if (isHidden) 0.6f else 1f)
-            .padding(16.dp),
+    SettingsRow(
+        onClick = onClick,
+        focusRequester = focusRequester,
+        selected = isHidden,
     ) {
-        Image(
-            bitmap = app.icon.asImageBitmap(),
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-        )
-        BasicText(
-            text = app.label,
-            modifier = Modifier.weight(1f),
-            style = TextStyle(color = Color.White, fontSize = 18.sp),
-        )
-        Image(
-            painter = painterResource(if (isHidden) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
+        Row(
+            modifier = Modifier.weight(1f).alpha(if (isHidden) 0.5f else 1f),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                bitmap = app.icon.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.size(36.dp),
+            )
+            RowLabel(app.label)
+            RowValue(stringResource(if (isHidden) R.string.hidden else R.string.shown))
+            VisibilitySwitch(on = !isHidden)
+        }
+    }
+}
+
+/** A switch mark: a white track with the thumb on the right when [on], a faint track otherwise. */
+@Composable
+private fun VisibilitySwitch(on: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(width = 40.dp, height = 24.dp)
+            .background(if (on) Color.White else Color.White.copy(alpha = 0.24f), CircleShape)
+            .padding(3.dp),
+        contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .background(if (on) RemoteTokens.SettingsPanelSurface else Color.White, CircleShape),
         )
     }
 }
@@ -434,7 +438,7 @@ fun SettingsAction(
             .size(48.dp)
             .remoteInteractive(
                 onActivate = onClick,
-                focusStyle = { focused -> controlFrame(highlighted = focused, restingBorder = false, surface = null) },
+                focusStyle = { focused -> controlFrame(highlighted = focused) },
                 focusRequester = focusRequester,
                 mergeDescendants = true,
                 enabled = enabled,
