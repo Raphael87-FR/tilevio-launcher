@@ -48,6 +48,10 @@ internal object RemoteTokens {
 
     val SettingsPanelSurface = Color(0xFF171717)
     val SettingsScrim = Color.Black.copy(alpha = 0.32f)
+    val SettingsRowFocused = Color.White.copy(alpha = 0.16f)
+    val SettingsRowCornerRadius = 12.dp
+    val SettingsSecondaryText = Color.White.copy(alpha = 0.66f)
+    val SettingsDivider = Color.White.copy(alpha = 0.14f)
 }
 
 private val activationKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
@@ -155,3 +159,11 @@ internal fun Modifier.controlFrame(
     val surfaceModifier = if (surface != null) Modifier.background(surface, shape) else Modifier
     return this.then(borderModifier).then(surfaceModifier)
 }
+
+/** Settings row focus: a translucent white fill, with no resting container or border. */
+internal fun Modifier.settingsRowFocus(focused: Boolean): Modifier =
+    if (focused) {
+        background(RemoteTokens.SettingsRowFocused, RoundedCornerShape(RemoteTokens.SettingsRowCornerRadius))
+    } else {
+        this
+    }

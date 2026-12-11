@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -140,26 +141,83 @@ class LauncherUiTest {
     }
 
     @Test
-    fun settingsShowsWallpaperThumbnailsInOrderWithTheFocusedNameBelow() {
+    fun wallpaperLevelListsTheChoicesInOrderAndOpensOnTheCurrentOne() {
         launchLauncher()
         openSettings()
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Charcoal"))
 
-        composeRule.onNodeWithText("Wallpaper").assertIsDisplayed()
-        val charcoal = composeRule.onNodeWithContentDescription("Charcoal")
-        charcoal.assertIsFocused().assertIsSelected()
-        val row = charcoal.fetchSemanticsNode().boundsInRoot
-        composeRule.onNodeWithText("Charcoal").assertIsDisplayed()
+        openWallpaperLevel()
 
-        for (label in listOf("Ink blue", "Forest green", "Aubergine", "Choose image")) {
-            composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
-            val thumbnail = composeRule.onNodeWithContentDescription(label)
-            thumbnail.assertIsDisplayed().assertIsFocused().assertIsNotSelected()
-            assertEquals(row.top, thumbnail.fetchSemanticsNode().boundsInRoot.top)
-            val name = composeRule.onNodeWithText(label).assertIsDisplayed()
-            assertTrue(name.fetchSemanticsNode().boundsInRoot.top >= row.bottom)
-            composeRule.onNodeWithText("Charcoal").assertDoesNotExist()
-            charcoal.assertIsSelected().assertIsNotFocused()
+        composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertDoesNotExist()
+        val rows = listOf("Charcoal", "Ink blue", "Forest green", "Aubergine", "Import an image…").map { label ->
+            composeRule.onNodeWithText(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         }
+        assertTrue(rows.zipWithNext().all { (upper, lower) -> upper.bottom <= lower.top })
+        composeRule.onNodeWithText("Charcoal").assertIsFocused().assertIsSelected()
+        composeRule.onNodeWithText("Ink blue").assertIsNotSelected()
+        composeRule.onNodeWithText("Custom image").assertDoesNotExist()
+        composeRule.onNodeWithText("Change image…").assertDoesNotExist()
+    }
+
+    @Test
+    fun focusingAWallpaperPreviewsItAndBackShowsTheSelectedOneAgain() {
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        val charcoalBehindPanel = wallpaperPixel()
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+
+        composeRule.onNodeWithText("Ink blue").assertIsFocused().assertIsNotSelected()
+        composeRule.onNodeWithText("Charcoal").assertIsSelected()
+        assertTrue(isDimmedColor(wallpaperPixel(), 0xFF14223A.toInt()))
+        pressBack()
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Charcoal"))
+        assertEquals(charcoalBehindPanel, wallpaperPixel())
+        pressBack()
+        assertEquals(0xFF1A1A1A.toInt(), wallpaperPixel())
+        assertEquals(
+            WallpaperSelection.Solid(Wallpaper.Charcoal),
+            SharedPreferencesWallpaperStore(testApplication).selection,
+        )
+    }
+
+    @Test
+    fun leavingTheWallpaperLevelDoesNotShowThePreviewForAFrame() {
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        val charcoalBehindPanel = wallpaperPixel()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        composeRule.onNodeWithText("Ink blue").assertIsFocused()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        shadowOf(Looper.getMainLooper()).idle()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed()
+        assertEquals(charcoalBehindPanel, wallpaperPixel())
+    }
+
+    @Test
+    fun homeClosesTheWallpaperLevelAndShowsTheSelectedWallpaper() {
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        composeRule.onRoot().performKeyInput {
+            pressKey(Key.DirectionDown)
+            pressKey(Key.DirectionDown)
+        }
+        composeRule.onNodeWithText("Forest green").assertIsFocused()
+
+        pressHome()
+
+        composeRule.onNodeWithText("Forest green").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+        assertEquals(0xFF1A1A1A.toInt(), wallpaperPixel())
+        openSettings()
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Charcoal"))
     }
 
     @Test
@@ -174,12 +232,16 @@ class LauncherUiTest {
             listOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"),
             picker.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList(),
         )
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionLeft) }
-        composeRule.onNodeWithContentDescription("Aubergine").assertIsFocused()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        composeRule.onNodeWithText("Aubergine").assertIsFocused()
         completeSuccessfulImageSelection(picker, document)
 
-        composeRule.onNodeWithContentDescription("Choose image").assertIsSelected().assertIsFocused()
-        assertEquals(Color.RED, tilePixel("Choose image", xFraction = 0.5f, yFraction = 0.5f))
+        composeRule.onNodeWithText("Custom image").assertIsSelected().assertIsFocused()
+        composeRule.onNodeWithText("Aubergine").assertIsNotSelected()
+        composeRule.onNodeWithText("Change image…").assertIsDisplayed()
+        composeRule.onNodeWithText("Import an image…").assertDoesNotExist()
+        pressBack()
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Custom image"))
         pressBack()
         assertEquals(Color.RED, wallpaperPixel())
     }
@@ -220,21 +282,23 @@ class LauncherUiTest {
     }
 
     @Test
-    fun settingsFocusesTheStoredImageThumbnailWhileItLoads() {
+    fun wallpaperLevelFocusesTheStoredImageOnceItLoads() {
         val document = registerTestImage(testApplication, "content://example/wallpaper", solidImage(4, 4, Color.RED))
         SharedPreferencesWallpaperStore(testApplication).importImage(document.uri, width = 960, height = 540)
         val pendingIo = ArrayDeque<Runnable>()
         testApplication.ioDispatcher = Executor { pendingIo.addLast(it) }.asCoroutineDispatcher()
         launchLauncher()
-
         openSettings()
-        val thumbnail = composeRule.onNodeWithContentDescription("Choose image")
-        thumbnail.assertIsNotSelected().assertIsFocused()
+
+        openWallpaperLevel()
+        composeRule.onNodeWithText("Import an image…").assertIsFocused()
+        composeRule.onNodeWithText("Custom image").assertDoesNotExist()
 
         composeRule.runOnUiThread {
             while (pendingIo.isNotEmpty()) pendingIo.removeFirst().run()
         }
-        thumbnail.assertIsSelected().assertIsFocused()
+        composeRule.onNodeWithText("Custom image").assertIsSelected().assertIsFocused()
+        composeRule.onNodeWithText("Change image…").assertIsDisplayed()
     }
 
     @Test
@@ -242,7 +306,8 @@ class LauncherUiTest {
         val document = registerInvalidImage(testApplication, "content://example/invalid")
         launchLauncher()
         openSettings()
-        composeRule.onNodeWithContentDescription("Ink blue").requestFocus()
+        openWallpaperLevel()
+        composeRule.onNodeWithText("Ink blue").requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         composeRule.waitForIdle()
         val inkBlueBehindPanel = wallpaperPixel()
@@ -250,9 +315,11 @@ class LauncherUiTest {
         completeImageSelection(openImagePicker(), document.uri)
 
         assertWallpaperImportFailure()
-        composeRule.onNodeWithContentDescription("Ink blue").assertIsSelected()
+        composeRule.onNodeWithText("Ink blue").assertIsSelected()
+        composeRule.onNodeWithText("Custom image").assertDoesNotExist()
+        composeRule.onNodeWithText("Import an image…").assertIsFocused()
         assertEquals(inkBlueBehindPanel, wallpaperPixel())
-        pressBack()
+        closeSettingsFromWallpaper()
         assertEquals(0xFF14223A.toInt(), wallpaperPixel())
     }
 
@@ -269,10 +336,9 @@ class LauncherUiTest {
         completeImageSelection(openImagePicker(), second.uri)
 
         assertWallpaperImportFailure()
-        composeRule.onNodeWithContentDescription("Choose image").assertIsSelected()
-        assertEquals(Color.RED, tilePixel("Choose image", xFraction = 0.5f, yFraction = 0.5f))
+        composeRule.onNodeWithText("Custom image").assertIsSelected()
         assertEquals(imageBehindPanel, wallpaperPixel())
-        pressBack()
+        closeSettingsFromWallpaper()
         assertEquals(Color.RED, wallpaperPixel())
     }
 
@@ -281,17 +347,42 @@ class LauncherUiTest {
         val document = registerTestImage(testApplication, "content://example/wallpaper", solidImage(4, 4, Color.RED))
         launchLauncher()
         openSettings()
-        val placeholderPixel = tilePixel("Choose image", xFraction = 0.5f, yFraction = 0.5f)
         completeSuccessfulImageSelection(openImagePicker(), document)
 
-        composeRule.onNodeWithContentDescription("Forest green").requestFocus()
+        composeRule.onNodeWithText("Forest green").requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-        composeRule.onNodeWithContentDescription("Choose image").assertIsNotSelected()
-        assertEquals(placeholderPixel, tilePixel("Choose image", xFraction = 0.5f, yFraction = 0.5f))
-        pressBack()
+        composeRule.onNodeWithText("Forest green").assertIsSelected()
+        composeRule.onNodeWithText("Custom image").assertIsNotSelected()
+        closeSettingsFromWallpaper()
         composeRule.activity.recreate()
 
         awaitWallpaperPixel(0xFF14291E.toInt())
+    }
+
+    @Test
+    fun importedImageStaysAChoiceAfterASolidWallpaper() {
+        val document = registerTestImage(testApplication, "content://example/wallpaper", solidImage(4, 4, Color.RED))
+        launchLauncher()
+        openSettings()
+        completeSuccessfulImageSelection(openImagePicker(), document)
+        composeRule.onNodeWithText("Forest green").requestFocus()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        closeSettingsFromWallpaper()
+        composeRule.activity.recreate()
+        awaitWallpaperPixel(0xFF14291E.toInt())
+        openSettings()
+        openWallpaperLevel()
+
+        composeRule.onNodeWithText("Forest green").assertIsFocused().assertIsSelected()
+        composeRule.onNodeWithText("Change image…").assertIsDisplayed()
+        composeRule.onNodeWithText("Custom image").assertIsNotSelected().requestFocus()
+        composeRule.waitForIdle()
+        assertTrue(isDimmedColor(wallpaperPixel(), Color.RED))
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+
+        composeRule.onNodeWithText("Custom image").assertIsSelected()
+        closeSettingsFromWallpaper()
+        assertEquals(Color.RED, wallpaperPixel())
     }
 
     @Test
@@ -314,7 +405,7 @@ class LauncherUiTest {
         launchLauncher()
         openSettings()
         completeSuccessfulImageSelection(openImagePicker(), document, expectedPixel = Color.GREEN)
-        pressBack()
+        closeSettingsFromWallpaper()
 
         val inset = composeRule.activity.window.decorView.width / 20
         assertEquals(Color.GREEN, wallpaperPixel(x = inset))
@@ -328,15 +419,22 @@ class LauncherUiTest {
     fun selectingWallpaperAppliesImmediatelyWithoutSave() {
         launchLauncher()
         openSettings()
-        val previousWallpaper = wallpaperPixel()
+        openWallpaperLevel()
 
-        composeRule.onNodeWithContentDescription("Ink blue").requestFocus()
+        composeRule.onNodeWithText("Ink blue").requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
 
-        composeRule.onNodeWithContentDescription("Ink blue").assertIsSelected()
-        assertTrue(wallpaperPixel() != previousWallpaper)
+        composeRule.onNodeWithText("Ink blue").assertIsSelected().assertIsFocused()
+        composeRule.onNodeWithText("Charcoal").assertIsNotSelected()
         assertTrue(isDimmedColor(wallpaperPixel(), 0xFF14223A.toInt()))
         composeRule.onNodeWithText("Save").assertDoesNotExist()
+        assertEquals(
+            WallpaperSelection.Solid(Wallpaper.InkBlue),
+            SharedPreferencesWallpaperStore(testApplication).selection,
+        )
+        pressBack()
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Ink blue"))
+        assertTrue(isDimmedColor(wallpaperPixel(), 0xFF14223A.toInt()))
         pressBack()
         assertEquals(0xFF14223A.toInt(), wallpaperPixel())
     }
@@ -345,14 +443,17 @@ class LauncherUiTest {
     fun selectedWallpaperSurvivesActivityRecreation() {
         launchLauncher()
         openSettings()
-        composeRule.onNodeWithContentDescription("Aubergine").requestFocus()
+        openWallpaperLevel()
+        composeRule.onNodeWithText("Aubergine").requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
 
         composeRule.activity.recreate()
 
         awaitWallpaperPixel(0xFF2B1830.toInt())
         openSettings()
-        composeRule.onNodeWithContentDescription("Aubergine").assertIsSelected().assertIsFocused()
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Aubergine"))
+        openWallpaperLevel()
+        composeRule.onNodeWithText("Aubergine").assertIsSelected().assertIsFocused()
     }
 
     @Test
@@ -472,7 +573,8 @@ class LauncherUiTest {
         )
         openSettings()
 
-        composeRule.onNodeWithText("Default home active").assertIsDisplayed()
+        composeRule.onNodeWithText("Set Tilevio as default home").assertDoesNotExist()
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused()
         composeRule.activity.recreate()
         composeRule.waitForIdle()
         assertEquals(1, testApplication.defaultHomeAdapter.requestIntents.size)
@@ -490,7 +592,8 @@ class LauncherUiTest {
         composeRule.waitForIdle()
         openSettings()
 
-        composeRule.onNodeWithText("Default home active").assertIsDisplayed()
+        composeRule.onNodeWithText("Set Tilevio as default home").assertDoesNotExist()
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused()
     }
 
     @Test
@@ -513,18 +616,21 @@ class LauncherUiTest {
         composeRule.mainClock.advanceTimeByFrame()
 
         composeRule.onNodeWithText("Set Tilevio as default home").assertDoesNotExist()
-        composeRule.onNodeWithText("Default home active").assertIsDisplayed()
+        composeRule.onNodeWithText("Apps").assertIsDisplayed()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused()
     }
 
     @Test
-    fun settingsSkipsDefaultHomeConfirmationDuringRemoteNavigation() {
+    fun mainLevelOfTheDefaultHomeListsWallpaperThenAppsWithoutConfirmation() {
         launchLauncher()
         openSettings()
 
-        composeRule.onNodeWithContentDescription("Charcoal").assertIsFocused()
-        composeRule.onNodeWithText("Default home active").assertIsDisplayed()
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Charcoal"))
+        composeRule.onNodeWithText("Set Tilevio as default home").assertDoesNotExist()
+        composeRule.onNodeWithText("Default home active").assertDoesNotExist()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
-        val apps = composeRule.onNodeWithText("0 hidden apps").assertIsFocused()
+        val apps = composeRule.onNodeWithText("Apps").assertIsFocused().assert(hasText("All visible"))
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
         apps.assertIsFocused()
     }
@@ -540,7 +646,7 @@ class LauncherUiTest {
         val activation = composeRule.onNodeWithText("Set Tilevio as default home").assertIsFocused()
         val entries = listOf(
             composeRule.onNodeWithText("Settings"),
-            composeRule.onNodeWithContentDescription("Charcoal"),
+            composeRule.onNodeWithText("Wallpaper"),
             composeRule.onNodeWithText("Apps"),
             activation,
             composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}"),
@@ -588,12 +694,12 @@ class LauncherUiTest {
         emptyCatalog.assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
         openSettings()
-        composeRule.onNodeWithContentDescription("Charcoal").assertIsFocused()
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused()
         emptyCatalog.assertIsDisplayed()
         openApps()
         composeRule.onNodeWithText("Apps").assertIsDisplayed()
         pressBack()
-        composeRule.onNodeWithText("0 hidden apps").assertIsFocused()
+        composeRule.onNodeWithText("Apps").assertIsFocused().assert(hasText("All visible"))
     }
 
     @Test
@@ -628,7 +734,7 @@ class LauncherUiTest {
             pressKey(Key.DirectionCenter)
         }
 
-        composeRule.onNodeWithContentDescription("Charcoal").assertIsFocused()
+        composeRule.onNodeWithText("Charcoal").assertIsFocused()
         tile.assertIsNotFocused()
         gear.assertIsNotFocused()
         assertEquals(emptyList<App>(), testApplication.appLauncher.launchedApps)
@@ -766,7 +872,7 @@ class LauncherUiTest {
         composeRule.onNodeWithText("Apps").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
         openSettings()
-        composeRule.onNodeWithContentDescription("Charcoal").assertIsFocused()
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused()
     }
 
     @Test
@@ -947,13 +1053,13 @@ class LauncherUiTest {
         launchLauncher()
         openSettings()
 
-        val appsEntry = composeRule.onNodeWithText("0 hidden apps")
+        val appsEntry = composeRule.onNodeWithText("All visible")
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
         appsEntry.assertIsDisplayed().assertIsFocused()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
 
         composeRule.onNodeWithText("Apps").assertIsDisplayed()
-        composeRule.onNodeWithText("Settings").assertDoesNotExist()
+        composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertDoesNotExist()
         composeRule.onNodeWithText("Alpha").assertIsFocused()
         changeAppVisibility("Alpha")
         pressBack()
@@ -1129,16 +1235,18 @@ class LauncherUiTest {
 
         composeRule.onNodeWithContentDescription("Paramètres").requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-        composeRule.onNodeWithText("Fond d’écran").assertIsDisplayed()
-        composeRule.onNodeWithText("0 application masquée").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Anthracite").assertExists()
-        composeRule.onNodeWithContentDescription("Vert forêt").assertExists()
-        composeRule.onNodeWithContentDescription("Bleu encre").requestFocus().assertIsFocused()
-        composeRule.onNodeWithText("Bleu encre").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Aubergine").assertExists()
+        composeRule.onNodeWithText("Fond d’écran").assertIsDisplayed().assert(hasText("Anthracite"))
+        composeRule.onNodeWithText("Applications").assert(hasText("Toutes visibles"))
         composeRule.onNodeWithText("Définir Tilevio comme écran d’accueil par défaut").assertExists()
         composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Choisir une image").requestFocus()
+        openWallpaperLevel("Fond d’écran")
+        composeRule.onNodeWithText("Paramètres").assertIsDisplayed()
+        composeRule.onNodeWithText("Anthracite").assertIsFocused()
+        for (label in listOf("Bleu encre", "Vert forêt", "Aubergine")) {
+            composeRule.onNodeWithText(label).assertIsDisplayed()
+        }
+        composeRule.onNodeWithText("L’accueil montre l’aperçu. OK pour valider.").assertIsDisplayed()
+        composeRule.onNodeWithText("Importer une image…").requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         completeImageSelection(
             shadowOf(composeRule.activity).nextStartedActivity,
@@ -1147,6 +1255,13 @@ class LauncherUiTest {
         assertWallpaperImportFailure(
             "Impossible d’utiliser cette image. Le fond d’écran précédent a été conservé.",
         )
+        val document = registerTestImage(testApplication, "content://example/wallpaper", solidImage(4, 4, Color.RED))
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        completeSuccessfulImageSelection(shadowOf(composeRule.activity).nextStartedActivity, document)
+        composeRule.onNodeWithText("Image personnelle").assertIsSelected()
+        composeRule.onNodeWithText("Changer d’image…").assertIsDisplayed()
+        pressBack()
+        composeRule.onNodeWithText("Fond d’écran").assert(hasText("Image personnelle"))
         openApps("Applications")
         composeRule.onNodeWithText("Applications").assertIsDisplayed()
         composeRule.onNodeWithText("Alpha").assertIsDisplayed().assert(visibilityState("Visible"))
@@ -1177,7 +1292,7 @@ class LauncherUiTest {
         composeRule.onNodeWithContentDescription("Paramètres").requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         composeRule.onNodeWithText("Paramètres").assertIsDisplayed()
-        composeRule.onNodeWithText("Accueil par défaut actif").assertIsDisplayed()
+        composeRule.onNodeWithText("Fond d’écran").assertIsFocused()
         openApps("Applications")
         changeAppVisibility("Alpha")
         pressBack()
@@ -1384,6 +1499,28 @@ class LauncherUiTest {
         composeRule.onNodeWithText("Bravo").assertDoesNotExist()
     }
 
+    private fun openWallpaperLevel(entryLabel: String = "Wallpaper") {
+        composeRule.onNodeWithText(entryLabel).requestFocus().assertIsFocused()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertDoesNotExist()
+    }
+
+    private fun closeSettingsFromWallpaper() {
+        pressBack()
+        pressBack()
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+    }
+
+    private fun pressHome() {
+        composeRule.runOnUiThread {
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(
+                composeRule.activity,
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            )
+        }
+        composeRule.waitForIdle()
+    }
+
     private fun openApps(entryLabel: String = "Apps") {
         composeRule.onNodeWithText(entryLabel).requestFocus().assertIsFocused()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
@@ -1463,7 +1600,15 @@ class LauncherUiTest {
     }
 
     private fun openImagePicker(): Intent {
-        composeRule.onNodeWithContentDescription("Choose image").requestFocus()
+        if (composeRule.onAllNodesWithText("Version ${BuildConfig.VERSION_NAME}").fetchSemanticsNodes().isNotEmpty()) {
+            openWallpaperLevel()
+        }
+        val importLabel = if (composeRule.onAllNodesWithText("Change image…").fetchSemanticsNodes().isEmpty()) {
+            "Import an image…"
+        } else {
+            "Change image…"
+        }
+        composeRule.onNodeWithText(importLabel).requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         return shadowOf(composeRule.activity).nextStartedActivity
     }

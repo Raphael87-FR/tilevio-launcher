@@ -40,9 +40,12 @@ Base: 4dp
 | `settings-surface-resting` | Transparent | Gear without a permanent container |
 | `settings-panel-surface` | `#171717` | Opaque surface over the right third of the Launcher |
 | `settings-scrim` | Black at 32% opacity | Dims the Launcher while Settings is open |
-| `control-surface` | `#292929` | Settings option and action container |
-| `control-border-resting` | `#666666` | Settings control at rest (1dp) |
-| `control-border-focused` | `#FFFFFF` | Settings control with remote focus (3dp) |
+| `settings-row-focused` | White at 16% opacity | Fill of the Settings row with remote focus; its text stays white |
+| `settings-secondary-text` | White at 66% opacity | Row values, the breadcrumb and hints in Settings |
+| `settings-divider` | White at 14% opacity | Divider between Wallpaper choices and the import action |
+| `control-surface` | `#292929` | Apps level row container (until the Apps level becomes rows) |
+| `control-border-resting` | `#666666` | Apps level row at rest (1dp) |
+| `control-border-focused` | `#FFFFFF` | Apps level row and gear with remote focus (3dp) |
 
 App banners and icons retain their original colors. Do not assign per-App brand colors or place artwork on invented card backgrounds.
 
@@ -55,6 +58,7 @@ App banners and icons retain their original colors. Do not assign per-App brand 
 | `tile-shadow` | None |
 | `tile-resting-frame` | None |
 | `control-corner-radius` | 8dp |
+| `settings-row-corner-radius` | 12dp |
 
 ### Typography
 
@@ -102,25 +106,31 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - Preserve its accessible name and remote activation.
 - Show the white outline when the gear has remote focus.
 
+### Settings rows
+
+- Each Settings option is a full-width row of at least 52dp: label on the left, value and mark on the right.
+- Rows have no resting container or border. Remote focus fills the row with `settings-row-focused`; the text stays white.
+- A row that opens a deeper level or a system screen (the Default Home request) ends with a chevron.
+
 ### Wallpaper
 
 - Offer both kinds of Wallpaper: the solid colors listed in `wallpaper-solid` and an imported image.
-- Show the four colors (Charcoal, Ink blue, Forest green, Aubergine) and the image option in one row of thumbnails, with the focused name below.
-- Mark the active Wallpaper with a check mark. Use the white outline for remote focus.
-- Show the active image in the image thumbnail. Show a photo icon when a solid color is active.
+- The main level's Wallpaper row shows the selected Wallpaper's name after a small dot of its color or image.
+- The Wallpaper level lists one row per solid color (16:9 swatch, name, radio mark), then a "Custom image" row with a small preview once an image has been imported, then a divider and an "Import an image…" action, named "Change image…" once an image exists.
+- The level opens focused on the selected Wallpaper. Focusing a choice previews it behind the Tiles; OK selects and stores it; leaving the level without OK shows the selected Wallpaper again. A successful import selects the image.
 - Do not bundle or impose the landscape from the visual reference.
 - Keep essential text and focus indicators legible over the selected Wallpaper.
 
 ### Apps
 
-- Show the Hidden App count on the Apps entry in Settings.
+- Show the Hidden App count on the Apps row in Settings, or "All visible" when no App is hidden.
 - Open a scrollable Apps level in the same panel, in Launcher order. Each row shows the App icon, name and an eye for visibility. Dim the content and cross out the eye for Hidden Apps.
-- Keep the white focus outline at full opacity. Back returns focus to the Apps entry.
+- Keep the white focus outline at full opacity. Back returns focus to the Apps row.
 
 ### Default Home and version
 
-- Place Default Home after Apps and pin the version in small text at the bottom of the main level.
-- On opening Settings, focus the activation action if Tilevio still needs to become the Default Home. With Default Home active, focus the selected Wallpaper thumbnail and show a confirmation with a check mark. Remote navigation skips the confirmation.
+- Place the Default Home action after Apps, only while Tilevio is not the Default Home, and pin the version in small text at the bottom of the main level.
+- On opening Settings, focus the Default Home action if Tilevio still needs to become the Default Home, otherwise the Wallpaper row. Show no confirmation once Tilevio is the Default Home.
 
 ## Motion and Resource Use
 
@@ -132,3 +142,4 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 
 - 2026-10-27: Adopted the five-column, banner-led home screen and restrained clock/Settings header from the validated design discussion. Full product and testing contract: GitHub issue #14.
 - 2026-11-07. Settings opens as a two-level panel on the right of the Launcher using `settings-panel-surface`. The Launcher stays visible under `settings-scrim`, so Wallpaper and App visibility changes appear immediately. The main level holds the Wallpaper choices, the Apps entry, the Default Home line and the version. The Apps level controls App visibility. Remote focus stays inside the panel and uses a white outline. A check mark identifies the active Wallpaper. Back from Apps returns to the main level. Back from the main level or Home from either level closes Settings and returns focus to the gear.
+- 2026-12-11. Settings rows become a plain list (variant A of the `prototype/settings-panel` prototype): no resting container or border, a translucent white fill under the remote focus. The main level lists Wallpaper and Apps, then the Default Home action only when needed; the "Default home active" confirmation is removed. Wallpaper gets its own level with a live preview of the focused choice. Back goes up one level and focuses the row that opened it. Full contract: GitHub issues #46 and #48.

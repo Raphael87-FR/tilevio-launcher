@@ -30,14 +30,21 @@ class LauncherState(
     /** Null while a stored image remains to be decoded. */
     var wallpaper: WallpaperSelection? by mutableStateOf(dependencies.wallpaperStore.knownSelection)
         private set
+    /** The last imported image, selected or not, once known: see [loadImportedImage]. */
+    var importedImage: WallpaperSelection.Image? by mutableStateOf(wallpaper as? WallpaperSelection.Image)
+        private set
+    private var previewedWallpaper: WallpaperSelection? by mutableStateOf(null)
+    /** The Wallpaper on screen: the previewed one, else the selected one. */
+    val displayedWallpaper: WallpaperSelection? by derivedStateOf { previewedWallpaper ?: wallpaper }
     var message: LauncherMessage? by mutableStateOf(null)
         private set
     private var loadJob: Job? = null
     private val wallpaperLoadJob = if (wallpaper == null) {
-        scope.launch { wallpaper = withContext(ioDispatcher) { dependencies.wallpaperStore.selection } }
+        scope.launch { show(withContext(ioDispatcher) { dependencies.wallpaperStore.selection }) }
     } else {
         null
     }
+    private var imageLoadJob: Job? = null
     private var importJob: Job? = null
     private var messageJob: Job? = null
 
@@ -53,7 +60,14 @@ class LauncherState(
         scope.launch {
             val selection = dependencies.wallpaperStore.knownSelection ?: return@launch
             wallpaperLoadJob?.cancel()
-            wallpaper = selection
+            show(selection)
+        }
+    }
+
+    private fun show(selection: WallpaperSelection) {
+        wallpaper = selection
+        if (selection is WallpaperSelection.Image) {
+            importedImage = selection
         }
     }
 
@@ -88,7 +102,36 @@ class LauncherState(
         wallpaperLoadJob?.cancel()
         importJob?.cancel()
         dependencies.wallpaperStore.select(wallpaper)
-        this.wallpaper = WallpaperSelection.Solid(wallpaper)
+        show(WallpaperSelection.Solid(wallpaper))
+    }
+
+    /** Shows [selection] instead of the selected Wallpaper, without selecting it; null shows the selected one again. */
+    fun previewWallpaper(selection: WallpaperSelection?) {
+        previewedWallpaper = selection
+    }
+
+    /** Reads the last imported image into [importedImage], if it is not known yet. */
+    fun loadImportedImage() {
+        if (importedImage != null || imageLoadJob?.isActive == true) {
+            return
+        }
+        imageLoadJob = scope.launch {
+            val image = withContext(ioDispatcher) { dependencies.wallpaperStore.image }
+            // An import that completed meanwhile is newer.
+            if (importedImage == null) {
+                importedImage = image
+            }
+        }
+    }
+
+    fun selectImportedImage() {
+        if (importedImage == null) {
+            return
+        }
+        wallpaperLoadJob?.cancel()
+        importJob?.cancel()
+        // The known image is cached in the store: selecting it decodes nothing.
+        show(dependencies.wallpaperStore.selectImage() ?: return)
     }
 
     fun chooseWallpaperImage(openPicker: () -> Unit) {
@@ -107,7 +150,7 @@ class LauncherState(
                     dependencies.wallpaperStore.importImage(uri = uri, width = width, height = height)
                 } ?: return@launch
                 wallpaperLoadJob?.cancel()
-                wallpaper = image
+                show(image)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
