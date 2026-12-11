@@ -16,6 +16,8 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -1094,7 +1096,7 @@ class LauncherUiTest {
                 .assertIsDisplayed()
                 .assertIsFocused()
                 .assertIsNotSelected()
-                .assert(visibilityState("Shown"))
+                .assert(visibilityState("Shown", shown = true))
         }
     }
 
@@ -1107,14 +1109,14 @@ class LauncherUiTest {
 
         changeAppVisibility("Alpha")
 
-        composeRule.onNodeWithText("Alpha").assertIsFocused().assertIsSelected().assert(visibilityState("Hidden"))
+        composeRule.onNodeWithText("Alpha").assertIsFocused().assertIsSelected().assert(visibilityState("Hidden", shown = false))
         composeRule.onNodeWithText("Save").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Alpha").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Bravo").assertIsDisplayed().assertIsNotFocused()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
         composeRule.onNodeWithText("Alpha").assertIsNotFocused().assertIsSelected()
         changeAppVisibility("Alpha")
-        composeRule.onNodeWithText("Alpha").assertIsNotSelected().assert(visibilityState("Shown"))
+        composeRule.onNodeWithText("Alpha").assertIsNotSelected().assert(visibilityState("Shown", shown = true))
         composeRule.onNodeWithContentDescription("Alpha").assertIsDisplayed().assertIsNotFocused()
         composeRule.onNodeWithContentDescription("Bravo").assertIsDisplayed().assertIsNotFocused()
         closeSettingsFromApps()
@@ -1264,7 +1266,7 @@ class LauncherUiTest {
         composeRule.onNodeWithText("Fond d’écran").assert(hasText("Image personnelle"))
         openApps("Applications")
         composeRule.onNodeWithText("Applications").assertIsDisplayed()
-        composeRule.onNodeWithText("Alpha").assertIsDisplayed().assert(visibilityState("Visible"))
+        composeRule.onNodeWithText("Alpha").assertIsDisplayed().assert(visibilityState("Visible", shown = true))
         closeSettingsFromApps()
 
         testApplication.appLauncher.succeeds = false
@@ -1298,7 +1300,7 @@ class LauncherUiTest {
         pressBack()
         composeRule.onNodeWithText("1 application masquée").assertIsDisplayed().assertIsFocused()
         openApps("Applications")
-        composeRule.onNodeWithText("Alpha").assertIsSelected().assert(visibilityState("Masquée"))
+        composeRule.onNodeWithText("Alpha").assertIsSelected().assert(visibilityState("Masquée", shown = false))
         changeAppVisibility("Bravo")
         pressBack()
         composeRule.onNodeWithText("2 applications masquées").assertIsDisplayed().assertIsFocused()
@@ -1526,8 +1528,9 @@ class LauncherUiTest {
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
     }
 
-    /** The App row's visible "Shown" or "Hidden" label, next to its switch. */
-    private fun visibilityState(label: String): SemanticsMatcher = hasText(label)
+    /** The App row's visible "Shown" or "Hidden" label, and its switch on while [shown]. */
+    private fun visibilityState(label: String, shown: Boolean): SemanticsMatcher =
+        hasText(label) and if (shown) isOn() else isOff()
 
     private fun changeAppVisibility(label: String) {
         focusAppInSettings(label)

@@ -40,6 +40,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -390,7 +393,7 @@ private fun AppVisibilityRow(
         selected = isHidden,
     ) {
         Row(
-            modifier = Modifier.weight(1f).alpha(if (isHidden) 0.5f else 1f),
+            modifier = Modifier.weight(1f).alpha(if (isHidden) 0.6f else 1f),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -412,6 +415,7 @@ private fun VisibilitySwitch(on: Boolean) {
     Box(
         modifier = Modifier
             .size(width = 40.dp, height = 24.dp)
+            .semantics { toggleableState = ToggleableState(on) }
             .background(if (on) Color.White else Color.White.copy(alpha = 0.24f), CircleShape)
             .padding(3.dp),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
