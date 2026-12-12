@@ -130,11 +130,16 @@ class LauncherState(
         }.map { current -> current.componentName.packageName }
     }
 
-    /** Stores the order of the move, without the Apps that are no longer installed. */
+    /** Stores the order of the move, without the Apps that are no longer installed; a move that changed nothing stores nothing. */
     fun commitMove() {
         if (movingAppKey == null) return
         movingAppKey = null
-        launcherOrder = apps.map { app -> app.componentName.packageName }
+        val packageNames = apps.map { app -> app.componentName.packageName }
+        if (packageNames == catalog.inLauncherOrder(orderBeforeMove).map { app -> app.componentName.packageName }) {
+            launcherOrder = orderBeforeMove
+            return
+        }
+        launcherOrder = packageNames
         dependencies.launcherOrderStore.store(launcherOrder)
     }
 

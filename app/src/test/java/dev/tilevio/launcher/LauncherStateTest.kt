@@ -102,6 +102,19 @@ class LauncherStateTest {
     }
 
     @Test
+    fun committingAMoveThatChangedNothingStoresNoLauncherOrder() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        val state = launcherState()
+
+        state.startMove(state.apps.first())
+        state.move(-1)
+        state.commitMove()
+
+        assertEquals(null, state.movingApp)
+        assertEquals(emptyList<String>(), launcherOrderStore.packageNames)
+    }
+
+    @Test
     fun movedTileStopsAtTheEndsOfTheGrid() {
         launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
         val state = launcherState()

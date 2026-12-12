@@ -308,30 +308,32 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (state.movingApp != null) {
-                BasicText(
-                    text = stringResource(R.string.tile_move_hint),
-                    modifier = Modifier
-                        .background(Color(0xFF333333), RoundedCornerShape(8.dp))
-                        .padding(16.dp),
-                    style = TextStyle(color = Color.White, fontSize = 18.sp),
-                )
+                Notice(stringResource(R.string.tile_move_hint))
             }
             state.message?.let { message ->
-                BasicText(
-                    text = when (message) {
+                Notice(
+                    when (message) {
                         is LauncherMessage.LaunchFailure -> stringResource(R.string.launch_failure, message.appLabel)
                         is LauncherMessage.AppHidden -> stringResource(R.string.app_hidden, message.appLabel)
                         LauncherMessage.WallpaperImportFailure -> stringResource(R.string.wallpaper_import_failure)
                         LauncherMessage.TvSettingsFailure -> stringResource(R.string.tv_settings_failure)
                     },
-                    modifier = Modifier
-                        .background(Color(0xFF333333), RoundedCornerShape(8.dp))
-                        .padding(16.dp),
-                    style = TextStyle(color = Color.White, fontSize = 18.sp),
                 )
             }
         }
     }
+}
+
+/** A short text at the bottom of the Launcher: a message or the move hint. */
+@Composable
+private fun Notice(text: String) {
+    BasicText(
+        text = text,
+        modifier = Modifier
+            .background(Color(0xFF333333), RoundedCornerShape(8.dp))
+            .padding(16.dp),
+        style = TextStyle(color = Color.White, fontSize = 18.sp),
+    )
 }
 
 /** Whether the item at [index] is laid out entirely inside the viewport. */
