@@ -92,6 +92,12 @@ class LauncherState(
         hiddenPackageNames = dependencies.appVisibilityStore.hiddenPackageNames
     }
 
+    /** Hides [app] and says where to show it again. */
+    fun hide(app: App) {
+        setHidden(app, hidden = true)
+        show(LauncherMessage.AppHidden(app.label))
+    }
+
     fun launch(app: App) {
         if (!dependencies.appLauncher.launch(app)) {
             show(LauncherMessage.LaunchFailure(app.label))
@@ -195,6 +201,7 @@ private fun List<App>.sortedByLabel(): List<App> {
 
 sealed interface LauncherMessage {
     data class LaunchFailure(val appLabel: String) : LauncherMessage
+    data class AppHidden(val appLabel: String) : LauncherMessage
     data object WallpaperImportFailure : LauncherMessage
     data object TvSettingsFailure : LauncherMessage
 }

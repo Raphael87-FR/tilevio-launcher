@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -69,6 +70,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     var returnedFromLevel by remember { mutableStateOf<SettingsLevel?>(null) }
     var preferGearFocus by remember { mutableStateOf(false) }
     var pickedWallpaperImage by remember { mutableStateOf<Uri?>(null) }
+    var tileMenu by remember { mutableStateOf<TileMenuRequest?>(null) }
 
     val defaultHome = dependencies.defaultHome
     val activateDefaultHome = rememberDefaultHomeActivator(defaultHome)
@@ -87,7 +89,9 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     }
     BackHandler {
         val level = settingsLevel
-        if (level != null && level != SettingsLevel.Main) {
+        if (tileMenu != null) {
+            tileMenu = null
+        } else if (level != null && level != SettingsLevel.Main) {
             state.previewWallpaper(null)
             returnedFromLevel = level
             settingsLevel = SettingsLevel.Main
@@ -95,11 +99,21 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             closeSettings()
         }
     }
-    CloseSettingsOnNewIntent(closeSettings)
+    CloseOnNewIntent {
+        tileMenu = null
+        closeSettings()
+    }
     DisposableEffect(state) {
         onDispose(state.watchCatalog())
     }
     val visibleApps = state.visibleApps
+    val tileMenuApp = tileMenu?.let { request -> visibleApps.find { app -> app.key == request.appKey } }
+    // Other elements stay unfocusable under the Settings panel or a Tile menu, which keep the remote focus.
+    val isOverlayVisible = isSettingsVisible || tileMenuApp != null
+    LaunchedEffect(tileMenuApp) {
+        // A menu whose App went away does not come back with it.
+        if (tileMenuApp == null) tileMenu = null
+    }
     val gridState = rememberLazyGridState()
     val focusRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
     val settingsFocusRequester = remember { FocusRequester() }
@@ -112,8 +126,8 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             ?: focusedIndex.coerceAtMost(visibleApps.lastIndex)
     }
 
-    LaunchedEffect(visibleApps, isSettingsVisible) {
-        if (isSettingsVisible) return@LaunchedEffect
+    LaunchedEffect(visibleApps, isOverlayVisible) {
+        if (isOverlayVisible) return@LaunchedEffect
         if (preferGearFocus || visibleApps.isEmpty()) {
             withFrameNanos { }
             settingsFocusRequester.requestFocus()
@@ -157,7 +171,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 SettingsAction(
                     onClick = { settingsLevel = SettingsLevel.Main },
                     focusRequester = settingsFocusRequester,
-                    enabled = !isSettingsVisible,
+                    enabled = !isOverlayVisible,
                     modifier = Modifier.focusProperties {
                         val key = visibleApps.getOrNull(preferredTileIndex())?.key ?: return@focusProperties
                         val isTileVisible = gridState.layoutInfo.visibleItemsInfo.any { item -> item.key == key }
@@ -184,7 +198,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                         columns = GridCells.Fixed(TileGeometry.COLUMN_COUNT),
                         modifier = Modifier.fillMaxSize(),
                         state = gridState,
-                        userScrollEnabled = !isSettingsVisible,
+                        userScrollEnabled = !isOverlayVisible,
                         contentPadding = PaddingValues(
                             start = TileGeometry.GridMargin,
                             top = verticalPadding,
@@ -208,7 +222,8 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                                     focusedIndex = index
                                 },
                                 onOpen = { state.launch(app) },
-                                enabled = !isSettingsVisible,
+                                onOpenMenu = { anchor -> tileMenu = TileMenuRequest(app.key, anchor) },
+                                enabled = !isOverlayVisible,
                             )
                         }
                     }
@@ -231,10 +246,24 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             )
         }
 
+        tileMenu?.let { request ->
+            val app = tileMenuApp ?: return@let
+            TileMenu(
+                anchor = request.anchor,
+                surface = panelSurface(state.displayedWallpaper),
+                onMove = {},
+                onHide = {
+                    tileMenu = null
+                    state.hide(app)
+                },
+            )
+        }
+
         state.message?.let { message ->
             BasicText(
                 text = when (message) {
                     is LauncherMessage.LaunchFailure -> stringResource(R.string.launch_failure, message.appLabel)
+                    is LauncherMessage.AppHidden -> stringResource(R.string.app_hidden, message.appLabel)
                     LauncherMessage.WallpaperImportFailure -> stringResource(R.string.wallpaper_import_failure)
                     LauncherMessage.TvSettingsFailure -> stringResource(R.string.tv_settings_failure)
                 },
@@ -249,8 +278,11 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     }
 }
 
+/** The Tile, by its App's key, whose menu is open under [anchor], its bounds in the root. */
+private data class TileMenuRequest(val appKey: String, val anchor: Rect)
+
 @Composable
-private fun CloseSettingsOnNewIntent(onNewIntent: () -> Unit) {
+private fun CloseOnNewIntent(onNewIntent: () -> Unit) {
     val activity = LocalActivity.current as? OnNewIntentProvider ?: return
     val currentOnNewIntent by rememberUpdatedState(onNewIntent)
     DisposableEffect(activity) {

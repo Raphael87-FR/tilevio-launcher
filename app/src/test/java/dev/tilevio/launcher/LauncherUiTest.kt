@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.os.Looper
 import android.provider.Settings
+import android.view.ViewConfiguration
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.isOff
@@ -1031,6 +1032,157 @@ class LauncherUiTest {
     }
 
     @Test
+    @Config(qualifiers = "+en")
+    fun longPressOnATileOpensItsMenuUnderTheTileWithoutOpeningTheApp() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        launchLauncher()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+
+        longPressOk()
+
+        assertEquals(emptyList<App>(), testApplication.appLauncher.launchedApps)
+        val tile = composeRule.onNodeWithContentDescription("Bravo").fetchSemanticsNode().boundsInRoot
+        val move = composeRule.onNodeWithText("Move").assertIsFocused().fetchSemanticsNode().boundsInRoot
+        val hide = composeRule.onNodeWithText("Hide").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(move.top >= tile.bottom)
+        assertTrue(move.left >= tile.left && move.left < tile.right)
+        assertTrue(hide.top >= move.bottom)
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun tileMenuOfABottomTileOpensAboveItOnScreen() {
+        testApplication.launchableApps.apps = (1..20).map { number ->
+            app("App ${number.toString().padStart(2, '0')}", "app$number")
+        }
+        launchLauncher()
+        composeRule.onRoot().performKeyInput { repeat(3) { pressKey(Key.DirectionDown) } }
+        composeRule.onNodeWithContentDescription("App 16").assertIsFocused()
+
+        longPressOk()
+
+        val tile = composeRule.onNodeWithContentDescription("App 16").fetchSemanticsNode().boundsInRoot
+        val screen = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val move = composeRule.onNodeWithText("Move").assertIsFocused().fetchSemanticsNode().boundsInRoot
+        val hide = composeRule.onNodeWithText("Hide").fetchSemanticsNode().boundsInRoot
+        assertTrue(hide.bottom <= tile.top)
+        assertTrue(move.top >= screen.top)
+    }
+
+    @Test
+    fun remoteFocusStaysInsideTheTileMenuAndMoveKeepsItOpen() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        launchLauncher()
+        longPressOk()
+
+        composeRule.onRoot().performKeyInput {
+            repeat(3) {
+                pressKey(Key.DirectionUp)
+                pressKey(Key.DirectionLeft)
+                pressKey(Key.DirectionRight)
+            }
+        }
+        composeRule.onNodeWithText("Move").assertIsFocused()
+        composeRule.onRoot().performKeyInput {
+            repeat(3) { pressKey(Key.DirectionDown) }
+        }
+        composeRule.onNodeWithText("Hide").assertIsFocused()
+        composeRule.onRoot().performKeyInput {
+            pressKey(Key.DirectionUp)
+            pressKey(Key.DirectionCenter)
+        }
+
+        composeRule.onNodeWithText("Move").assertIsFocused()
+        assertEquals(listOf("Alpha", "Bravo"), visibleAppNames())
+        assertEquals(emptyList<App>(), testApplication.appLauncher.launchedApps)
+    }
+
+    @Test
+    fun backClosesTheTileMenuAndKeepsTheFocusOnTheTile() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        launchLauncher()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        longPressOk()
+
+        pressBack()
+
+        assertEquals(false, composeRule.activity.isFinishing)
+        composeRule.onNodeWithText("Hide").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        assertEquals("Bravo", testApplication.appLauncher.launchedApps.single().label)
+    }
+
+    @Test
+    fun homeClosesTheTileMenu() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        launchLauncher()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        longPressOk()
+        composeRule.onNodeWithText("Hide").assertIsDisplayed()
+
+        pressHome()
+
+        composeRule.onNodeWithText("Hide").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun hideFromTheTileMenuHidesTheAppAndFocusesTheNearestTile() {
+        testApplication.launchableApps.apps = listOf(
+            app("Alpha", "alpha"),
+            app("Bravo", "bravo"),
+            app("Charlie", "charlie"),
+        )
+        launchLauncher()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        longPressOk()
+
+        composeRule.onRoot().performKeyInput {
+            pressKey(Key.DirectionDown)
+            pressKey(Key.DirectionCenter)
+        }
+
+        assertEquals(listOf("Alpha", "Charlie"), visibleAppNames())
+        composeRule.onNodeWithText("Hide").assertDoesNotExist()
+        composeRule.onNodeWithText("Bravo is hidden. To show it again: Settings, then Apps.").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Charlie").assertIsFocused()
+        longPressOk()
+        composeRule.onNodeWithText("Move").assertIsFocused()
+        composeRule.onRoot().performKeyInput {
+            pressKey(Key.DirectionDown)
+            pressKey(Key.DirectionCenter)
+        }
+        assertEquals(listOf("Alpha"), visibleAppNames())
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+
+        openSettings()
+        openApps()
+        changeAppVisibility("Bravo")
+        composeRule.onNodeWithText("Bravo").assert(visibilityState("Shown", shown = true))
+        composeRule.onNodeWithContentDescription("Bravo").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "+fr")
+    fun frenchLocaleLocalizesTheTileMenu() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        launchLauncher()
+        longPressOk()
+
+        composeRule.onNodeWithText("Déplacer").assertIsFocused()
+        composeRule.onRoot().performKeyInput {
+            pressKey(Key.DirectionDown)
+            pressKey(Key.DirectionCenter)
+        }
+
+        composeRule.onNodeWithText(
+            "Alpha est masquée. Pour l’afficher à nouveau : Paramètres, puis Applications.",
+        ).assertIsDisplayed()
+    }
+
+    @Test
     fun accessibilityClickOpensTile() {
         testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
         launchLauncher()
@@ -1611,6 +1763,16 @@ class LauncherUiTest {
     private fun pressBack() {
         composeRule.runOnUiThread {
             composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** Holds OK on the focused element past the long-press duration, so that the key repeats, then releases it. */
+    private fun longPressOk() {
+        composeRule.onRoot().performKeyInput {
+            keyDown(Key.DirectionCenter)
+            advanceEventTime(ViewConfiguration.getLongPressTimeout() + 200L)
+            keyUp(Key.DirectionCenter)
         }
         composeRule.waitForIdle()
     }
