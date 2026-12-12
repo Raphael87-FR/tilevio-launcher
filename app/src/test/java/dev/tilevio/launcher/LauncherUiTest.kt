@@ -1050,6 +1050,26 @@ class LauncherUiTest {
     }
 
     @Test
+    @Config(qualifiers = "+en")
+    fun tileMenuOfABottomTileOpensAboveItOnScreen() {
+        testApplication.launchableApps.apps = (1..20).map { number ->
+            app("App ${number.toString().padStart(2, '0')}", "app$number")
+        }
+        launchLauncher()
+        composeRule.onRoot().performKeyInput { repeat(3) { pressKey(Key.DirectionDown) } }
+        composeRule.onNodeWithContentDescription("App 16").assertIsFocused()
+
+        longPressOk()
+
+        val tile = composeRule.onNodeWithContentDescription("App 16").fetchSemanticsNode().boundsInRoot
+        val screen = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val move = composeRule.onNodeWithText("Move").assertIsFocused().fetchSemanticsNode().boundsInRoot
+        val hide = composeRule.onNodeWithText("Hide").fetchSemanticsNode().boundsInRoot
+        assertTrue(hide.bottom <= tile.top)
+        assertTrue(move.top >= screen.top)
+    }
+
+    @Test
     fun remoteFocusStaysInsideTheTileMenuAndMoveKeepsItOpen() {
         testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
         launchLauncher()

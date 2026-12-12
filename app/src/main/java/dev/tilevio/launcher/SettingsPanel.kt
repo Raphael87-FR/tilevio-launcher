@@ -70,7 +70,7 @@ internal fun SettingsPanel(
     onActivateDefaultHome: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val surface = settingsPanelSurface(state.displayedWallpaper)
+    val surface = panelSurface(state.displayedWallpaper)
     Column(
         modifier = modifier
             .fillMaxWidth(1f / 3)
@@ -108,8 +108,8 @@ internal fun SettingsPanel(
     }
 }
 
-/** The Wallpaper on screen, or Charcoal until it is known, mixed with a little white. */
-internal fun settingsPanelSurface(wallpaper: WallpaperSelection?): Color =
+/** The surface of the Settings panel and of Tile menus: the Wallpaper on screen, or Charcoal until it is known, mixed with a little white. */
+internal fun panelSurface(wallpaper: WallpaperSelection?): Color =
     Color.White.copy(alpha = RemoteTokens.SettingsPanelWhiteMix)
         .compositeOver(wallpaper?.color ?: Wallpaper.Charcoal.color)
 
@@ -278,7 +278,7 @@ private fun SettingsList(modifier: Modifier = Modifier, content: @Composable Col
 
 /** A full-width Settings row: no resting container, a translucent fill under the remote focus. */
 @Composable
-private fun SettingsRow(
+internal fun SettingsRow(
     onClick: () -> Unit,
     focusRequester: FocusRequester?,
     onFocusChange: (focused: Boolean) -> Unit = {},
@@ -305,7 +305,7 @@ private fun SettingsRow(
 }
 
 @Composable
-private fun RowScope.RowLabel(text: String) {
+internal fun RowScope.RowLabel(text: String) {
     BasicText(
         text = text,
         modifier = Modifier.weight(1f),

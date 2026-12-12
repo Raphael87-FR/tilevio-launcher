@@ -23,6 +23,10 @@ An installed App whose Tile is intentionally omitted from the main screen. It re
 The visual representation of an App in the Launcher, displaying its Android TV banner when available and its original icon otherwise.
 _Avoid_: vignette
 
+**Tile Menu**:
+The small menu that a long press on a Tile opens under it, with Move and Hide for its App.
+_Avoid_: context menu
+
 **Settings**:
 The panel opened over the right side of the Launcher, from which the user chooses the Wallpaper, the Hidden Apps and the Default Home, or opens the TV's own system settings ("TV Settings"). The Launcher stays visible behind it.
 _Avoid_: settings screen, settings menu, paramètres

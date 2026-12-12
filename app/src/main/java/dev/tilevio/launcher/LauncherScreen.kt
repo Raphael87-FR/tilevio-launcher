@@ -250,7 +250,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             val app = tileMenuApp ?: return@let
             TileMenu(
                 anchor = request.anchor,
-                surface = settingsPanelSurface(state.displayedWallpaper),
+                surface = panelSurface(state.displayedWallpaper),
                 onMove = {},
                 onHide = {
                     tileMenu = null
