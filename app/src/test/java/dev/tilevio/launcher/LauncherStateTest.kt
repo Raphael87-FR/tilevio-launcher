@@ -39,6 +39,7 @@ class LauncherStateTest {
     private val launchableApps = FakeLaunchableApps()
     private val appLauncher = FakeAppLauncher()
     private val appVisibilityStore = FakeAppVisibilityStore()
+    private val launcherOrderStore = FakeLauncherOrderStore()
     private val packageChangeEvents = FakePackageChangeEvents()
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val wallpaperStore = SharedPreferencesWallpaperStore(context)
@@ -63,6 +64,136 @@ class LauncherStateTest {
         val state = launcherState()
 
         assertEquals(listOf("Alpha", "Bravo", "Zulu"), state.visibleApps.map(App::label))
+    }
+
+    @Test
+    fun storedLauncherOrderComesFirstAndAppsNotInItFollowAlphabetically() {
+        launchableApps.apps = listOf(
+            app("Alpha", "alpha"),
+            app("Charlie", "charlie"),
+            app("Bravo", "bravo"),
+            app("Zulu", "zulu"),
+        )
+        launcherOrderStore.store(listOf("example.zulu", "example.uninstalled", "example.bravo"))
+
+        val state = launcherState()
+
+        assertEquals(listOf("Zulu", "Bravo", "Alpha", "Charlie"), state.visibleApps.map(App::label))
+    }
+
+    @Test
+    fun movingAnAppByAPlaceAndARowStoresTheLauncherOrderOnCommit() {
+        launchableApps.apps = ('a'..'g').map { letter -> app("App $letter", "$letter") }
+        val state = launcherState()
+        val appA = state.apps.first()
+
+        state.startMove(appA)
+        state.move(1)
+        state.move(TileGeometry.COLUMN_COUNT)
+
+        assertEquals("bcdefga".map { letter -> "App $letter" }, state.visibleApps.map(App::label))
+        assertEquals(appA, state.movingApp)
+        assertEquals(emptyList<String>(), launcherOrderStore.packageNames)
+
+        state.commitMove()
+
+        assertEquals(null, state.movingApp)
+        assertEquals("bcdefga".map { letter -> "example.$letter" }, launcherOrderStore.packageNames)
+    }
+
+    @Test
+    fun committingAMoveThatChangedNothingStoresNoLauncherOrder() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        val state = launcherState()
+
+        state.startMove(state.apps.first())
+        state.move(-1)
+        state.commitMove()
+
+        assertEquals(null, state.movingApp)
+        assertEquals(emptyList<String>(), launcherOrderStore.packageNames)
+    }
+
+    @Test
+    fun movedTileStopsAtTheEndsOfTheGrid() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
+        val state = launcherState()
+        state.startMove(state.apps[1])
+
+        state.move(-TileGeometry.COLUMN_COUNT)
+        assertEquals(listOf("Bravo", "Alpha", "Charlie"), state.visibleApps.map(App::label))
+        state.move(TileGeometry.COLUMN_COUNT)
+        assertEquals(listOf("Alpha", "Charlie", "Bravo"), state.visibleApps.map(App::label))
+        state.move(1)
+        assertEquals(listOf("Alpha", "Charlie", "Bravo"), state.visibleApps.map(App::label))
+    }
+
+    @Test
+    fun hiddenAppKeepsItsSlotThroughAMoveAndComesBackThere() {
+        launchableApps.apps = listOf(
+            app("Alpha", "alpha"),
+            app("Bravo", "bravo"),
+            app("Charlie", "charlie"),
+            app("Delta", "delta"),
+        )
+        val state = launcherState()
+        state.setHidden(state.apps[1], hidden = true)
+
+        state.startMove(state.apps.first())
+        state.move(1)
+        state.commitMove()
+
+        assertEquals(listOf("Charlie", "Alpha", "Delta"), state.visibleApps.map(App::label))
+        assertEquals(listOf("example.charlie", "example.bravo", "example.alpha", "example.delta"), launcherOrderStore.packageNames)
+        state.setHidden(state.hiddenApps.single(), hidden = false)
+        assertEquals(listOf("Charlie", "Bravo", "Alpha", "Delta"), state.visibleApps.map(App::label))
+    }
+
+    @Test
+    fun cancellingAMoveRestoresThePreviousOrderWithoutStoringIt() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
+        launcherOrderStore.store(listOf("example.charlie"))
+        val state = launcherState()
+
+        state.startMove(state.apps.first())
+        state.move(2)
+        state.cancelMove()
+
+        assertEquals(null, state.movingApp)
+        assertEquals(listOf("Charlie", "Alpha", "Bravo"), state.visibleApps.map(App::label))
+        assertEquals(listOf("example.charlie"), launcherOrderStore.packageNames)
+    }
+
+    @Test
+    fun installedAppJoinsTheEndAndUninstalledAppLeavesTheStoredOrderAtTheNextCommit() {
+        launchableApps.apps = listOf(app("Bravo", "bravo"), app("Charlie", "charlie"), app("Delta", "delta"))
+        launcherOrderStore.store(listOf("example.delta", "example.charlie", "example.bravo"))
+        val state = launcherState()
+
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Delta", "delta"))
+        packageChangeEvents.emit()
+
+        assertEquals(listOf("Delta", "Bravo", "Alpha"), state.visibleApps.map(App::label))
+        state.startMove(state.apps.last())
+        state.move(-1)
+        state.commitMove()
+        assertEquals(listOf("example.delta", "example.alpha", "example.bravo"), launcherOrderStore.packageNames)
+    }
+
+    @Test
+    fun uninstallingTheMovedAppEndsTheMove() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
+        val state = launcherState()
+        state.startMove(state.apps.first())
+        state.move(1)
+
+        launchableApps.apps = listOf(app("Bravo", "bravo"), app("Charlie", "charlie"))
+        packageChangeEvents.emit()
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
+        packageChangeEvents.emit()
+
+        assertEquals(null, state.movingApp)
+        assertEquals(listOf("Alpha", "Bravo", "Charlie"), state.visibleApps.map(App::label))
     }
 
     @Test
@@ -520,6 +651,7 @@ class LauncherStateTest {
             launchableApps = launchableApps,
             appLauncher = appLauncher,
             appVisibilityStore = appVisibilityStore,
+            launcherOrderStore = launcherOrderStore,
             packageChangeEvents = packageChangeEvents,
             defaultHome = DefaultHome(FakeDefaultHomeAdapter()),
             wallpaperStore = wallpaperStore,

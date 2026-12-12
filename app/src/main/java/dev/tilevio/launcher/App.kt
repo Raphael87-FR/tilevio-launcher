@@ -30,6 +30,7 @@ data class LauncherDependencies(
     val launchableApps: LaunchableApps,
     val appLauncher: AppLauncher,
     val appVisibilityStore: AppVisibilityStore,
+    val launcherOrderStore: LauncherOrderStore,
     val packageChangeEvents: PackageChangeEvents,
     val defaultHome: DefaultHome,
     val wallpaperStore: WallpaperStore,
