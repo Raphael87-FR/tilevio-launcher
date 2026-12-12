@@ -1,5 +1,6 @@
 package dev.tilevio.launcher
 
+import android.view.ViewConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -27,6 +28,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -55,9 +57,10 @@ internal object RemoteTokens {
 private val activationKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 /**
- * While [enabled], makes an element focusable, activates it on KeyUp of an activation key,
- * and exposes an accessible click action. [focusStyle] is applied before focus handling,
- * so it can draw around or behind the element's content.
+ * While [enabled], makes an element focusable, activates it on KeyUp of an activation key
+ * pressed on it, and exposes an accessible click action. With [onLongActivate], holding the key
+ * for the system long-press duration calls it instead, once the key repeats. [focusStyle] is
+ * applied before focus handling, so it can draw around or behind the element's content.
  */
 internal fun Modifier.remoteInteractive(
     onActivate: () -> Unit,
@@ -67,22 +70,40 @@ internal fun Modifier.remoteInteractive(
     selected: Boolean? = null,
     mergeDescendants: Boolean = false,
     enabled: Boolean = true,
+    onLongActivate: (() -> Unit)? = null,
 ): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
+    // A key released here after being pressed elsewhere, such as on the Tile whose long press opened a menu, activates nothing.
+    var pressed by remember { mutableStateOf(false) }
     this
         .focusStyle(focused)
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
         .focusProperties { if (!enabled) canFocus = false }
         .onFocusChanged { state ->
             focused = state.isFocused
+            if (!state.isFocused) pressed = false
             onFocusChange(state.isFocused)
         }
         .onKeyEvent { event ->
-            if (enabled && event.type == KeyEventType.KeyUp && event.key in activationKeys) {
-                onActivate()
-                true
-            } else {
-                false
+            if (!enabled || event.key !in activationKeys) return@onKeyEvent false
+            val nativeEvent = event.nativeKeyEvent
+            when {
+                event.type == KeyEventType.KeyDown && nativeEvent.repeatCount == 0 -> {
+                    pressed = true
+                    false
+                }
+                event.type == KeyEventType.KeyDown && pressed && onLongActivate != null &&
+                    nativeEvent.eventTime - nativeEvent.downTime >= ViewConfiguration.getLongPressTimeout() -> {
+                    pressed = false
+                    onLongActivate()
+                    true
+                }
+                event.type == KeyEventType.KeyUp && pressed -> {
+                    pressed = false
+                    onActivate()
+                    true
+                }
+                else -> false
             }
         }
         .focusable()
@@ -92,6 +113,12 @@ internal fun Modifier.remoteInteractive(
                 onClick {
                     onActivate()
                     true
+                }
+                if (onLongActivate != null) {
+                    onLongClick {
+                        onLongActivate()
+                        true
+                    }
                 }
             } else {
                 disabled()

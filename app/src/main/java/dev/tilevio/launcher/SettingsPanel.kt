@@ -109,7 +109,7 @@ internal fun SettingsPanel(
 }
 
 /** The Wallpaper on screen, or Charcoal until it is known, mixed with a little white. */
-private fun settingsPanelSurface(wallpaper: WallpaperSelection?): Color =
+internal fun settingsPanelSurface(wallpaper: WallpaperSelection?): Color =
     Color.White.copy(alpha = RemoteTokens.SettingsPanelWhiteMix)
         .compositeOver(wallpaper?.color ?: Wallpaper.Charcoal.color)
 
