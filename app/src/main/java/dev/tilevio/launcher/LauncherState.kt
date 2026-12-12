@@ -1,5 +1,6 @@
 package dev.tilevio.launcher
 
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -142,6 +143,17 @@ class LauncherState(
         }
     }
 
+    /** Starts the TV's system settings with [start], or shows a message when no activity handles them. */
+    fun openTvSettings(start: () -> Unit) {
+        try {
+            start()
+        } catch (_: ActivityNotFoundException) {
+            show(LauncherMessage.TvSettingsFailure)
+        } catch (_: SecurityException) {
+            show(LauncherMessage.TvSettingsFailure)
+        }
+    }
+
     fun importWallpaperImage(uri: Uri, width: Int, height: Int) {
         importJob?.cancel()
         importJob = scope.launch {
@@ -184,4 +196,5 @@ private fun List<App>.sortedByLabel(): List<App> {
 sealed interface LauncherMessage {
     data class LaunchFailure(val appLabel: String) : LauncherMessage
     data object WallpaperImportFailure : LauncherMessage
+    data object TvSettingsFailure : LauncherMessage
 }

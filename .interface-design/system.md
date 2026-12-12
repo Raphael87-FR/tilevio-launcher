@@ -110,6 +110,7 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - The panel takes `settings-panel-tint`. Secondary text, dividers, radio marks and switches use translucent white, never fixed greys, so they stay legible on any tint; the thumb of an "on" switch takes the panel tint.
 - Rows have no resting container or border. Remote focus fills the row with `settings-row-focused`; the text stays white.
 - A row that opens a deeper level or a system screen (the Default Home request) ends with a chevron.
+- A row that leaves Tilevio for the TV's own settings (TV Settings) ends with an outward arrow instead.
 
 ### Wallpaper
 
@@ -143,3 +144,4 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - 2026-11-07. Settings opens as a two-level panel on the right of the Launcher using `settings-panel-surface`. The Launcher stays visible under `settings-scrim`, so Wallpaper and App visibility changes appear immediately. The main level holds the Wallpaper choices, the Apps entry, the Default Home line and the version. The Apps level controls App visibility. Remote focus stays inside the panel and uses a white outline. A check mark identifies the active Wallpaper. Back from Apps returns to the main level. Back from the main level or Home from either level closes Settings and returns focus to the gear.
 - 2026-12-11. Settings rows become a plain list (variant A of the `prototype/settings-panel` prototype): no resting container or border, a translucent white fill under the remote focus. The main level lists Wallpaper and Apps, then the Default Home action only when needed; the "Default home active" confirmation is removed. Wallpaper gets its own level with a live preview of the focused choice. Back goes up one level and focuses the row that opened it. Full contract: GitHub issues #46 and #48.
 - 2026-12-12. The Settings panel surface follows the Wallpaper on screen (`settings-panel-tint`, replacing the fixed `settings-panel-surface`). An imported image's average color is derived once from its bounded decoded bitmap, off the main thread, with no image library. Full contract: GitHub issues #46 and #50.
+- 2026-12-12. The main level gains a TV Settings row after Apps that starts the TV's system settings; it ends with an outward arrow, not a chevron, since it leaves Tilevio. When no activity handles it, the usual message appears. Full contract: GitHub issues #46 and #51.

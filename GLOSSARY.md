@@ -24,7 +24,7 @@ The visual representation of an App in the Launcher, displaying its Android TV b
 _Avoid_: vignette
 
 **Settings**:
-The panel opened over the right side of the Launcher, from which the user chooses the Wallpaper, the Hidden Apps and the Default Home. The Launcher stays visible behind it.
+The panel opened over the right side of the Launcher, from which the user chooses the Wallpaper, the Hidden Apps and the Default Home, or opens the TV's own system settings ("TV Settings"). The Launcher stays visible behind it.
 _Avoid_: settings screen, settings menu, paramètres
 
 **Wallpaper**:
