@@ -149,6 +149,8 @@ class LauncherState(
             start()
         } catch (_: ActivityNotFoundException) {
             show(LauncherMessage.TvSettingsFailure)
+        } catch (_: SecurityException) {
+            show(LauncherMessage.TvSettingsFailure)
         }
     }
 
