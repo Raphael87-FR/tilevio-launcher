@@ -65,6 +65,7 @@ internal fun SettingsPanel(
     returnedFrom: SettingsLevel?,
     onOpenLevel: (SettingsLevel) -> Unit,
     onPickWallpaperImage: () -> Unit,
+    onOpenTvSettings: () -> Unit,
     isDefaultHome: Boolean,
     onActivateDefaultHome: () -> Unit,
     modifier: Modifier = Modifier,
@@ -94,6 +95,7 @@ internal fun SettingsPanel(
                 state = state,
                 returnedFrom = returnedFrom,
                 onOpenLevel = onOpenLevel,
+                onOpenTvSettings = onOpenTvSettings,
                 isDefaultHome = isDefaultHome,
                 onActivateDefaultHome = onActivateDefaultHome,
             )
@@ -116,6 +118,7 @@ private fun ColumnScope.MainSettings(
     state: LauncherState,
     returnedFrom: SettingsLevel?,
     onOpenLevel: (SettingsLevel) -> Unit,
+    onOpenTvSettings: () -> Unit,
     isDefaultHome: Boolean,
     onActivateDefaultHome: () -> Unit,
 ) {
@@ -158,6 +161,10 @@ private fun ColumnScope.MainSettings(
                 },
             )
             Chevron()
+        }
+        SettingsRow(onClick = onOpenTvSettings, focusRequester = null) {
+            RowLabel(stringResource(R.string.tv_settings))
+            OutwardMark()
         }
         if (!isDefaultHome) {
             SettingsRow(
@@ -318,6 +325,16 @@ private fun RowValue(text: String) {
 private fun Chevron() {
     Image(
         painter = painterResource(R.drawable.ic_chevron_right),
+        contentDescription = null,
+        modifier = Modifier.size(20.dp).alpha(0.6f),
+    )
+}
+
+/** Ends a row that leaves Tilevio for another app's screen. */
+@Composable
+private fun OutwardMark() {
+    Image(
+        painter = painterResource(R.drawable.ic_open_external),
         contentDescription = null,
         modifier = Modifier.size(20.dp).alpha(0.6f),
     )

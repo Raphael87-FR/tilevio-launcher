@@ -13,6 +13,8 @@
     <string name="shown">Visible</string>
     <string name="hidden">Masquée</string>
     <string name="all_apps_hidden">Toutes les applications sont masquées. Ouvrez les paramètres pour en afficher une à nouveau.</string>
+    <string name="tv_settings">Paramètres de la TV</string>
+    <string name="tv_settings_failure">Impossible d’ouvrir les paramètres de la TV.</string>
     <string name="set_default_home">Définir Tilevio comme écran d’accueil par défaut</string>
     <string name="wallpaper">Fond d’écran</string>
     <string name="wallpaper_charcoal">Anthracite</string>

@@ -13,6 +13,8 @@
     <string name="shown">Shown</string>
     <string name="hidden">Hidden</string>
     <string name="all_apps_hidden">All Apps are hidden. Open Settings to show an App again.</string>
+    <string name="tv_settings">TV Settings</string>
+    <string name="tv_settings_failure">Couldn\'t open the TV settings.</string>
     <string name="set_default_home">Set Tilevio as default home</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="wallpaper_charcoal">Charcoal</string>

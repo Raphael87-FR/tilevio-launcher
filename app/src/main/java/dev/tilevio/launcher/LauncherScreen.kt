@@ -2,6 +2,7 @@ package dev.tilevio.launcher
 
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -61,6 +62,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun LauncherScreen(dependencies: LauncherDependencies) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val state = remember(dependencies, scope) { LauncherState(dependencies, scope) }
     var settingsLevel by remember { mutableStateOf<SettingsLevel?>(null) }
     val isSettingsVisible = settingsLevel != null
@@ -222,6 +224,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 returnedFrom = returnedFromLevel,
                 onOpenLevel = { deeperLevel -> settingsLevel = deeperLevel },
                 onPickWallpaperImage = { pickWallpaperImage.launch(wallpaperImageTypes) },
+                onOpenTvSettings = { state.openTvSettings { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } },
                 isDefaultHome = defaultHome.isActive,
                 onActivateDefaultHome = activateDefaultHome,
                 modifier = Modifier.align(Alignment.CenterEnd),
@@ -233,6 +236,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 text = when (message) {
                     is LauncherMessage.LaunchFailure -> stringResource(R.string.launch_failure, message.appLabel)
                     LauncherMessage.WallpaperImportFailure -> stringResource(R.string.wallpaper_import_failure)
+                    LauncherMessage.TvSettingsFailure -> stringResource(R.string.tv_settings_failure)
                 },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

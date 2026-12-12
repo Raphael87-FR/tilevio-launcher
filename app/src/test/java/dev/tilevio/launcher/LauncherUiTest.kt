@@ -665,9 +665,11 @@ class LauncherUiTest {
         composeRule.onNodeWithText("Set Tilevio as default home").assertDoesNotExist()
         composeRule.onNodeWithText("Default home active").assertDoesNotExist()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
-        val apps = composeRule.onNodeWithText("Apps").assertIsFocused().assert(hasText("All visible"))
+        composeRule.onNodeWithText("Apps").assertIsFocused().assert(hasText("All visible"))
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
-        apps.assertIsFocused()
+        val tvSettings = composeRule.onNodeWithText("TV Settings").assertIsFocused()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        tvSettings.assertIsFocused()
     }
 
     @Test
@@ -683,6 +685,7 @@ class LauncherUiTest {
             composeRule.onNodeWithText("Settings"),
             composeRule.onNodeWithText("Wallpaper"),
             composeRule.onNodeWithText("Apps"),
+            composeRule.onNodeWithText("TV Settings"),
             activation,
             composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}"),
         )
@@ -717,6 +720,30 @@ class LauncherUiTest {
             Settings.ACTION_HOME_SETTINGS,
             testApplication.defaultHomeAdapter.homeSettingsIntents.single().action,
         )
+    }
+
+    @Test
+    fun tvSettingsRowStartsTheSystemSettings() {
+        launchLauncher()
+        openSettings()
+
+        openTvSettings()
+
+        assertEquals(Settings.ACTION_SETTINGS, shadowOf(composeRule.activity).nextStartedActivity.action)
+    }
+
+    @Test
+    fun tvSettingsShowsAMessageWhenNoActivityHandlesIt() {
+        launchLauncher()
+        openSettings()
+        shadowOf(testApplication).checkActivities(true)
+
+        openTvSettings()
+
+        composeRule.onNodeWithText("Couldn't open the TV settings.").assertIsDisplayed()
+        composeRule.onNodeWithText("TV Settings").assertIsFocused()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        composeRule.onNodeWithText("Apps").assertIsFocused()
     }
 
     @Test
@@ -1632,6 +1659,11 @@ class LauncherUiTest {
 
     private fun activateDefaultHome() {
         composeRule.onNodeWithText("Set Tilevio as default home").requestFocus()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+    }
+
+    private fun openTvSettings() {
+        composeRule.onNodeWithText("TV Settings").requestFocus().assertIsFocused()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
     }
 
