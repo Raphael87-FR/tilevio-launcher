@@ -202,7 +202,7 @@ class LauncherUiTest {
     }
 
     @Test
-    fun settingsPanelIsTintedWithTheAverageColourOfAnImportedImage() {
+    fun settingsPanelIsTintedWithTheAverageColorOfAnImportedImage() {
         val image = Bitmap.createBitmap(4, 2, Bitmap.Config.ARGB_8888).apply {
             for (x in 0 until 4) for (y in 0 until 2) setPixel(x, y, if (x < 2) Color.RED else Color.BLUE)
         }

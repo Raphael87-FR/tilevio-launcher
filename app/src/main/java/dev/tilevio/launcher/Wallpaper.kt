@@ -35,20 +35,20 @@ val wallpaperImageTypes = arrayOf("image/jpeg", "image/png", "image/webp", "imag
 
 sealed interface WallpaperSelection {
     data class Solid(val wallpaper: Wallpaper) : WallpaperSelection
-    /** Derives the image's average colour once: construct it off the main thread. */
+    /** Derives the image's average color once: construct it off the main thread. */
     data class Image(val bitmap: Bitmap) : WallpaperSelection {
         val averageColor: Color = bitmap.averageColor()
     }
 }
 
-/** The colour of [this] Wallpaper: its solid colour, or the image's average colour. */
+/** The color of [this] Wallpaper: its solid color, or the image's average color. */
 val WallpaperSelection.color: Color
     get() = when (this) {
         is WallpaperSelection.Solid -> wallpaper.color
         is WallpaperSelection.Image -> averageColor
     }
 
-/** The mean of the opaque pixels' channels, read a row at a time. */
+/** The mean of the pixels' channels, read a row at a time. A decoded Wallpaper image is opaque. */
 private fun Bitmap.averageColor(): Color {
     val row = IntArray(width)
     var red = 0L
@@ -182,6 +182,9 @@ class SharedPreferencesWallpaperStore(private val context: Context) : WallpaperS
                     throw IOException("Could not encode Wallpaper")
                 }
                 output.fd.sync()
+            }
+            if (synchronized(lock) { importChoice != choiceCount }) {
+                return null
             }
             val image = WallpaperSelection.Image(bitmap)
             synchronized(lock) {
