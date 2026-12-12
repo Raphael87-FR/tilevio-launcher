@@ -43,7 +43,8 @@ internal object RemoteTokens {
     val ControlBorderFocusedWidth = 3.dp
     val ControlCornerRadius = 8.dp
 
-    val SettingsPanelSurface = Color(0xFF171717)
+    /** The share of white mixed into the Wallpaper colour for the Settings panel surface. */
+    const val SettingsPanelWhiteMix = 0.08f
     val SettingsScrim = Color.Black.copy(alpha = 0.32f)
     val SettingsRowFocused = Color.White.copy(alpha = 0.16f)
     val SettingsRowCornerRadius = 12.dp

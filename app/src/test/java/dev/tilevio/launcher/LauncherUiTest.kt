@@ -185,6 +185,39 @@ class LauncherUiTest {
     }
 
     @Test
+    fun settingsPanelIsTintedWithTheWallpaperOnScreen() {
+        launchLauncher()
+        openSettings()
+        // Charcoal #1A1A1A with 8% white.
+        assertColorNear(0xFF2C2C2C.toInt(), panelPixel())
+        openWallpaperLevel()
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+
+        composeRule.onNodeWithText("Ink blue").assertIsFocused()
+        // Ink blue #14223A with 8% white.
+        assertColorNear(0xFF27344A.toInt(), panelPixel())
+        pressBack()
+        assertColorNear(0xFF2C2C2C.toInt(), panelPixel())
+    }
+
+    @Test
+    fun settingsPanelIsTintedWithTheAverageColourOfAnImportedImage() {
+        val image = Bitmap.createBitmap(4, 2, Bitmap.Config.ARGB_8888).apply {
+            for (x in 0 until 4) for (y in 0 until 2) setPixel(x, y, if (x < 2) Color.RED else Color.BLUE)
+        }
+        val document = registerTestImage(testApplication, "content://example/wallpaper", image)
+        launchLauncher()
+        openSettings()
+
+        completeSuccessfulImageSelection(openImagePicker(), document)
+
+        composeRule.onNodeWithText("Custom image").assertIsSelected()
+        // Half red, half blue: #800080 on average, with 8% white.
+        assertColorNear(0xFF8A148A.toInt(), panelPixel())
+    }
+
+    @Test
     fun leavingTheWallpaperLevelDoesNotShowThePreviewForAFrame() {
         launchLauncher()
         openSettings()
@@ -1659,6 +1692,9 @@ class LauncherUiTest {
         view.draw(android.graphics.Canvas(bitmap))
         bitmap.getPixel(x, y)
     }
+
+    /** The top-right corner of the Settings panel, above its heading. */
+    private fun panelPixel(): Int = wallpaperPixel(x = composeRule.activity.window.decorView.width - 1)
 
     private fun isDimmedColor(actual: Int, original: Int): Boolean =
         listOf(Color::red, Color::green, Color::blue).all { channel ->
