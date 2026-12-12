@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -68,11 +69,12 @@ internal fun SettingsPanel(
     onActivateDefaultHome: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val surface = settingsPanelSurface(state.displayedWallpaper)
     Column(
         modifier = modifier
             .fillMaxWidth(1f / 3)
             .fillMaxHeight()
-            .background(RemoteTokens.SettingsPanelSurface)
+            .background(surface)
             .padding(top = 28.dp),
     ) {
         if (level != SettingsLevel.Main) {
@@ -99,10 +101,15 @@ internal fun SettingsPanel(
                 state = state,
                 onPickWallpaperImage = onPickWallpaperImage,
             )
-            SettingsLevel.Apps -> AppsSettings(state)
+            SettingsLevel.Apps -> AppsSettings(state, surface)
         }
     }
 }
+
+/** The Wallpaper on screen, or Charcoal until it is known, mixed with a little white. */
+private fun settingsPanelSurface(wallpaper: WallpaperSelection?): Color =
+    Color.White.copy(alpha = RemoteTokens.SettingsPanelWhiteMix)
+        .compositeOver(wallpaper?.color ?: Wallpaper.Charcoal.color)
 
 @Composable
 private fun ColumnScope.MainSettings(
@@ -353,7 +360,7 @@ private fun WallpaperPreview(
 }
 
 @Composable
-private fun AppsSettings(state: LauncherState) {
+private fun AppsSettings(state: LauncherState, surface: Color) {
     val firstAppFocusRequester = remember { FocusRequester() }
     val hasApps = state.apps.isNotEmpty()
     LaunchedEffect(hasApps) {
@@ -372,6 +379,7 @@ private fun AppsSettings(state: LauncherState) {
             AppVisibilityRow(
                 app = app,
                 isHidden = isHidden,
+                surface = surface,
                 focusRequester = firstAppFocusRequester.takeIf { index == 0 },
                 onClick = { state.setHidden(app, hidden = !isHidden) },
             )
@@ -384,6 +392,7 @@ private fun AppsSettings(state: LauncherState) {
 private fun AppVisibilityRow(
     app: App,
     isHidden: Boolean,
+    surface: Color,
     focusRequester: FocusRequester?,
     onClick: () -> Unit,
 ) {
@@ -404,14 +413,17 @@ private fun AppVisibilityRow(
             )
             RowLabel(app.label)
             RowValue(stringResource(if (isHidden) R.string.hidden else R.string.shown))
-            VisibilitySwitch(on = !isHidden)
+            VisibilitySwitch(on = !isHidden, surface = surface)
         }
     }
 }
 
-/** A switch mark: a white track with the thumb on the right when [on], a faint track otherwise. */
+/**
+ * A switch mark: a white track with the thumb, cut in the panel [surface], on the right when [on];
+ * a faint track with a white thumb otherwise.
+ */
 @Composable
-private fun VisibilitySwitch(on: Boolean) {
+private fun VisibilitySwitch(on: Boolean, surface: Color) {
     Box(
         modifier = Modifier
             .size(width = 40.dp, height = 24.dp)
@@ -423,7 +435,7 @@ private fun VisibilitySwitch(on: Boolean) {
         Box(
             modifier = Modifier
                 .size(18.dp)
-                .background(if (on) RemoteTokens.SettingsPanelSurface else Color.White, CircleShape),
+                .background(if (on) surface else Color.White, CircleShape),
         )
     }
 }

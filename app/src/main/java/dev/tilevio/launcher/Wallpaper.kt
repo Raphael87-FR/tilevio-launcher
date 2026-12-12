@@ -35,7 +35,35 @@ val wallpaperImageTypes = arrayOf("image/jpeg", "image/png", "image/webp", "imag
 
 sealed interface WallpaperSelection {
     data class Solid(val wallpaper: Wallpaper) : WallpaperSelection
-    data class Image(val bitmap: Bitmap) : WallpaperSelection
+    /** Derives the image's average color once: construct it off the main thread. */
+    data class Image(val bitmap: Bitmap) : WallpaperSelection {
+        val averageColor: Color = bitmap.averageColor()
+    }
+}
+
+/** The color of [this] Wallpaper: its solid color, or the image's average color. */
+val WallpaperSelection.color: Color
+    get() = when (this) {
+        is WallpaperSelection.Solid -> wallpaper.color
+        is WallpaperSelection.Image -> averageColor
+    }
+
+/** The mean of the pixels' channels, read a row at a time. A decoded Wallpaper image is opaque. */
+private fun Bitmap.averageColor(): Color {
+    val row = IntArray(width)
+    var red = 0L
+    var green = 0L
+    var blue = 0L
+    for (y in 0 until height) {
+        getPixels(row, 0, width, 0, y, width, 1)
+        for (pixel in row) {
+            red += pixel shr 16 and 0xFF
+            green += pixel shr 8 and 0xFF
+            blue += pixel and 0xFF
+        }
+    }
+    val count = width.toLong() * height
+    return Color(red = (red / count).toInt(), green = (green / count).toInt(), blue = (blue / count).toInt())
 }
 
 /** Owns the Wallpaper selection. Reads and imports may decode an image: call them off the main thread. */
@@ -155,6 +183,10 @@ class SharedPreferencesWallpaperStore(private val context: Context) : WallpaperS
                 }
                 output.fd.sync()
             }
+            if (synchronized(lock) { importChoice != choiceCount }) {
+                return null
+            }
+            val image = WallpaperSelection.Image(bitmap)
             synchronized(lock) {
                 if (importChoice != choiceCount) {
                     return null
@@ -162,7 +194,7 @@ class SharedPreferencesWallpaperStore(private val context: Context) : WallpaperS
                 if (!temporaryFile.renameTo(imageFile)) {
                     throw IOException("Could not store Wallpaper")
                 }
-                return WallpaperSelection.Image(bitmap).also(::update)
+                return image.also(::update)
             }
         } finally {
             temporaryFile.delete()

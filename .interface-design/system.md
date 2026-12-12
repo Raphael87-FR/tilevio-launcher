@@ -38,7 +38,7 @@ Base: 4dp
 | `tile-border-focused` | `#FFFFFF` | Remote focus indication |
 | `tile-border-focus-contrast` | `#171717` | Inner contrast edge on light App artwork |
 | `settings-surface-resting` | Transparent | Gear without a permanent container |
-| `settings-panel-surface` | `#171717` | Opaque surface over the right third of the Launcher |
+| `settings-panel-tint` | White at 8% over the Wallpaper color | Opaque surface over the right third of the Launcher: the previewed Wallpaper while a Wallpaper choice has the focus, else the selected one; an imported image counts as its average color |
 | `settings-scrim` | Black at 32% opacity | Dims the Launcher while Settings is open |
 | `settings-row-focused` | White at 16% opacity | Fill of the Settings row with remote focus; its text stays white |
 | `settings-secondary-text` | White at 66% opacity | Row values, the breadcrumb and hints in Settings |
@@ -107,6 +107,7 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 ### Settings rows
 
 - Each Settings option is a full-width row of at least 52dp: label on the left, value and mark on the right.
+- The panel takes `settings-panel-tint`. Secondary text, dividers, radio marks and switches use translucent white, never fixed greys, so they stay legible on any tint; the thumb of an "on" switch takes the panel tint.
 - Rows have no resting container or border. Remote focus fills the row with `settings-row-focused`; the text stays white.
 - A row that opens a deeper level or a system screen (the Default Home request) ends with a chevron.
 
@@ -141,3 +142,4 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - 2026-10-27: Adopted the five-column, banner-led home screen and restrained clock/Settings header from the validated design discussion. Full product and testing contract: GitHub issue #14.
 - 2026-11-07. Settings opens as a two-level panel on the right of the Launcher using `settings-panel-surface`. The Launcher stays visible under `settings-scrim`, so Wallpaper and App visibility changes appear immediately. The main level holds the Wallpaper choices, the Apps entry, the Default Home line and the version. The Apps level controls App visibility. Remote focus stays inside the panel and uses a white outline. A check mark identifies the active Wallpaper. Back from Apps returns to the main level. Back from the main level or Home from either level closes Settings and returns focus to the gear.
 - 2026-12-11. Settings rows become a plain list (variant A of the `prototype/settings-panel` prototype): no resting container or border, a translucent white fill under the remote focus. The main level lists Wallpaper and Apps, then the Default Home action only when needed; the "Default home active" confirmation is removed. Wallpaper gets its own level with a live preview of the focused choice. Back goes up one level and focuses the row that opened it. Full contract: GitHub issues #46 and #48.
+- 2026-12-12. The Settings panel surface follows the Wallpaper on screen (`settings-panel-tint`, replacing the fixed `settings-panel-surface`). An imported image's average color is derived once from its bounded decoded bitmap, off the main thread, with no image library. Full contract: GitHub issues #46 and #50.
