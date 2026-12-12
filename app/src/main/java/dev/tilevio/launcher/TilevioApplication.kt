@@ -12,6 +12,7 @@ open class TilevioApplication : Application() {
             ),
             appLauncher = AndroidAppLauncher(this),
             appVisibilityStore = SharedPreferencesAppVisibilityStore(this),
+            launcherOrderStore = SharedPreferencesLauncherOrderStore(this),
             packageChangeEvents = AndroidPackageChangeEvents(this),
             defaultHome = DefaultHome(AndroidDefaultHomeAdapter(this)),
             wallpaperStore = SharedPreferencesWallpaperStore(this),

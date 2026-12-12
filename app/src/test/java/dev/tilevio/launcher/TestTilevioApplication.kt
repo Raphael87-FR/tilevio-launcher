@@ -9,6 +9,7 @@ class TestTilevioApplication : TilevioApplication() {
     val launchableApps = FakeLaunchableApps()
     val appLauncher = FakeAppLauncher()
     val appVisibilityStore = FakeAppVisibilityStore()
+    val launcherOrderStore = FakeLauncherOrderStore()
     val packageChangeEvents = FakePackageChangeEvents()
     val defaultHomeAdapter = FakeDefaultHomeAdapter()
     private val defaultHome = DefaultHome(defaultHomeAdapter)
@@ -27,6 +28,7 @@ class TestTilevioApplication : TilevioApplication() {
                 }
             },
             appVisibilityStore = appVisibilityStore,
+            launcherOrderStore = launcherOrderStore,
             packageChangeEvents = packageChangeEvents,
             defaultHome = defaultHome,
             wallpaperStore = SharedPreferencesWallpaperStore(this),
@@ -41,6 +43,7 @@ class TestTilevioApplication : TilevioApplication() {
         appLauncher.launchedApps.clear()
         appLauncher.succeeds = true
         appVisibilityStore.reset()
+        launcherOrderStore.reset()
         packageChangeEvents.reset()
         defaultHomeAdapter.isAvailable = true
         defaultHomeAdapter.isHeld = true
@@ -63,6 +66,19 @@ class FakeAppVisibilityStore : AppVisibilityStore {
 
     fun reset() {
         hiddenPackageNames = emptySet()
+    }
+}
+
+class FakeLauncherOrderStore : LauncherOrderStore {
+    override var packageNames: List<String> = emptyList()
+        private set
+
+    override fun store(packageNames: List<String>) {
+        this.packageNames = packageNames
+    }
+
+    fun reset() {
+        packageNames = emptyList()
     }
 }
 

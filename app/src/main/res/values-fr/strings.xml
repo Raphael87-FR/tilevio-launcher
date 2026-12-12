@@ -14,6 +14,7 @@
     <string name="hidden">Masquée</string>
     <string name="tile_menu_move">Déplacer</string>
     <string name="tile_menu_hide">Masquer</string>
+    <string name="tile_move_hint">Flèches pour déplacer, OK pour valider, Retour pour annuler</string>
     <string name="app_hidden">%1$s est masquée. Pour l’afficher à nouveau : Paramètres, puis Applications.</string>
     <string name="all_apps_hidden">Toutes les applications sont masquées. Ouvrez les paramètres pour en afficher une à nouveau.</string>
     <string name="tv_settings">Paramètres de la TV</string>

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -44,6 +45,11 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -89,7 +95,9 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     }
     BackHandler {
         val level = settingsLevel
-        if (tileMenu != null) {
+        if (state.movingApp != null) {
+            state.cancelMove()
+        } else if (tileMenu != null) {
             tileMenu = null
         } else if (level != null && level != SettingsLevel.Main) {
             state.previewWallpaper(null)
@@ -100,6 +108,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
         }
     }
     CloseOnNewIntent {
+        state.cancelMove()
         tileMenu = null
         closeSettings()
     }
@@ -133,13 +142,41 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             settingsFocusRequester.requestFocus()
         } else {
             val index = preferredTileIndex()
-            gridState.scrollToItem(index)
+            // A moved Tile scrolls the grid only when it leaves the screen.
+            if (state.movingApp == null || !gridState.isFullyVisible(index)) {
+                gridState.scrollToItem(index)
+            }
             withFrameNanos { }
             focusRequesters[visibleApps[index].key]?.requestFocus()
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { event ->
+                // While a Tile is lifted, the arrows move it instead of the focus, and OK keeps its new place.
+                if (state.movingApp == null) return@onPreviewKeyEvent false
+                val offset = when (event.key) {
+                    Key.DirectionLeft -> -1
+                    Key.DirectionRight -> 1
+                    Key.DirectionUp -> -TileGeometry.COLUMN_COUNT
+                    Key.DirectionDown -> TileGeometry.COLUMN_COUNT
+                    else -> null
+                }
+                when {
+                    offset != null -> {
+                        if (event.type == KeyEventType.KeyDown) state.move(offset)
+                        true
+                    }
+                    event.key in activationKeys -> {
+                        if (event.type == KeyEventType.KeyUp) state.commitMove()
+                        true
+                    }
+                    else -> false
+                }
+            },
+    ) {
         LaunchedEffect(pickedWallpaperImage) {
             val uri = pickedWallpaperImage ?: return@LaunchedEffect
             state.importWallpaperImage(uri = uri, width = constraints.maxWidth, height = constraints.maxHeight)
@@ -224,6 +261,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                                 onOpen = { state.launch(app) },
                                 onOpenMenu = { anchor -> tileMenu = TileMenuRequest(app.key, anchor) },
                                 enabled = !isOverlayVisible,
+                                lifted = app.key == state.movingApp?.key,
                             )
                         }
                     }
@@ -251,7 +289,10 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             TileMenu(
                 anchor = request.anchor,
                 surface = panelSurface(state.displayedWallpaper),
-                onMove = {},
+                onMove = {
+                    tileMenu = null
+                    state.startMove(app)
+                },
                 onHide = {
                     tileMenu = null
                     state.hide(app)
@@ -259,23 +300,45 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             )
         }
 
-        state.message?.let { message ->
-            BasicText(
-                text = when (message) {
-                    is LauncherMessage.LaunchFailure -> stringResource(R.string.launch_failure, message.appLabel)
-                    is LauncherMessage.AppHidden -> stringResource(R.string.app_hidden, message.appLabel)
-                    LauncherMessage.WallpaperImportFailure -> stringResource(R.string.wallpaper_import_failure)
-                    LauncherMessage.TvSettingsFailure -> stringResource(R.string.tv_settings_failure)
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(32.dp)
-                    .background(Color(0xFF333333), RoundedCornerShape(8.dp))
-                    .padding(16.dp),
-                style = TextStyle(color = Color.White, fontSize = 18.sp),
-            )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (state.movingApp != null) {
+                BasicText(
+                    text = stringResource(R.string.tile_move_hint),
+                    modifier = Modifier
+                        .background(Color(0xFF333333), RoundedCornerShape(8.dp))
+                        .padding(16.dp),
+                    style = TextStyle(color = Color.White, fontSize = 18.sp),
+                )
+            }
+            state.message?.let { message ->
+                BasicText(
+                    text = when (message) {
+                        is LauncherMessage.LaunchFailure -> stringResource(R.string.launch_failure, message.appLabel)
+                        is LauncherMessage.AppHidden -> stringResource(R.string.app_hidden, message.appLabel)
+                        LauncherMessage.WallpaperImportFailure -> stringResource(R.string.wallpaper_import_failure)
+                        LauncherMessage.TvSettingsFailure -> stringResource(R.string.tv_settings_failure)
+                    },
+                    modifier = Modifier
+                        .background(Color(0xFF333333), RoundedCornerShape(8.dp))
+                        .padding(16.dp),
+                    style = TextStyle(color = Color.White, fontSize = 18.sp),
+                )
+            }
         }
     }
+}
+
+/** Whether the item at [index] is laid out entirely inside the viewport. */
+private fun LazyGridState.isFullyVisible(index: Int): Boolean {
+    val item = layoutInfo.visibleItemsInfo.find { info -> info.index == index } ?: return false
+    return item.offset.y >= layoutInfo.viewportStartOffset &&
+        item.offset.y + item.size.height <= layoutInfo.viewportEndOffset
 }
 
 /** The Tile, by its App's key, whose menu is open under [anchor], its bounds in the root. */

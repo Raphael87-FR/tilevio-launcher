@@ -14,6 +14,7 @@
     <string name="hidden">Hidden</string>
     <string name="tile_menu_move">Move</string>
     <string name="tile_menu_hide">Hide</string>
+    <string name="tile_move_hint">Arrows to move, OK to confirm, Back to cancel</string>
     <string name="app_hidden">%1$s is hidden. To show it again: Settings, then Apps.</string>
     <string name="all_apps_hidden">All Apps are hidden. Open Settings to show an App again.</string>
     <string name="tv_settings">TV Settings</string>

@@ -67,6 +67,10 @@ import org.robolectric.shadows.ShadowSystemClock
 )
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LauncherUiTest {
+    private companion object {
+        const val MOVE_HINT = "Arrows to move, OK to confirm, Back to cancel"
+    }
+
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
@@ -1070,7 +1074,123 @@ class LauncherUiTest {
     }
 
     @Test
-    fun remoteFocusStaysInsideTheTileMenuAndMoveKeepsItOpen() {
+    @Config(qualifiers = "+en")
+    fun moveLiftsTheTileAndOkKeepsItsNewPlace() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
+        launchLauncher()
+        val restingBounds = composeRule.onNodeWithContentDescription("Alpha").fetchSemanticsNode().boundsInRoot
+
+        startMoveFromTheTileMenu()
+
+        composeRule.onNodeWithText("Hide").assertDoesNotExist()
+        composeRule.onNodeWithText(MOVE_HINT).assertIsDisplayed()
+        val liftedBounds = composeRule.onNodeWithContentDescription("Alpha").assertIsFocused().fetchSemanticsNode().boundsInRoot
+        assertTrue(liftedBounds.width > restingBounds.width)
+        composeRule.onRoot().performKeyInput {
+            pressKey(Key.DirectionRight)
+            pressKey(Key.DirectionRight)
+            pressKey(Key.DirectionLeft)
+        }
+        assertEquals(listOf("Bravo", "Alpha", "Charlie"), visibleAppNames())
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+
+        composeRule.onNodeWithText(MOVE_HINT).assertDoesNotExist()
+        assertEquals(emptyList<App>(), testApplication.appLauncher.launchedApps)
+        assertEquals(listOf("example.bravo", "example.alpha", "example.charlie"), testApplication.launcherOrderStore.packageNames)
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.onNodeWithContentDescription("Charlie").assertIsFocused()
+    }
+
+    @Test
+    fun upAndDownMoveTheTileByARowWithinTheGrid() {
+        testApplication.launchableApps.apps = (1..8).map { number -> app("App $number", "app$number") }
+        launchLauncher()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        startMoveFromTheTileMenu()
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        assertEquals(listOf(1, 3, 4, 5, 6, 7, 2, 8).map { "App $it" }, visibleAppNames())
+        composeRule.onRoot().performKeyInput {
+            pressKey(Key.DirectionDown)
+            pressKey(Key.DirectionUp)
+            pressKey(Key.DirectionUp)
+        }
+        assertEquals(listOf(2, 1, 3, 4, 5, 6, 7, 8).map { "App $it" }, visibleAppNames())
+        composeRule.onNodeWithContentDescription("App 2").assertIsFocused()
+        composeRule.onNodeWithContentDescription("Settings").assertIsNotFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun backCancelsTheMoveAndKeepsTheFocusOnTheTile() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        launchLauncher()
+        startMoveFromTheTileMenu()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+
+        pressBack()
+
+        assertEquals(false, composeRule.activity.isFinishing)
+        composeRule.onNodeWithText(MOVE_HINT).assertDoesNotExist()
+        assertEquals(listOf("Alpha", "Bravo"), visibleAppNames())
+        assertEquals(emptyList<String>(), testApplication.launcherOrderStore.packageNames)
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun homeCancelsTheMove() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        launchLauncher()
+        startMoveFromTheTileMenu()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+
+        pressHome()
+
+        composeRule.onNodeWithText(MOVE_HINT).assertDoesNotExist()
+        assertEquals(listOf("Alpha", "Bravo"), visibleAppNames())
+        assertEquals(emptyList<String>(), testApplication.launcherOrderStore.packageNames)
+    }
+
+    @Test
+    fun launcherOrderSurvivesActivityRecreationAndOrdersTheAppsLevel() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
+        launchLauncher()
+        startMoveFromTheTileMenu()
+        composeRule.onRoot().performKeyInput {
+            pressKey(Key.DirectionRight)
+            pressKey(Key.DirectionRight)
+            pressKey(Key.DirectionCenter)
+        }
+
+        composeRule.activity.recreate()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf("Bravo", "Charlie", "Alpha"), visibleAppNames())
+        openSettings()
+        openApps()
+        val rowTops = listOf("Bravo", "Charlie", "Alpha").map { label ->
+            composeRule.onNodeWithText(label).fetchSemanticsNode().boundsInRoot.top
+        }
+        assertEquals(rowTops.sorted(), rowTops)
+    }
+
+    @Test
+    @Config(qualifiers = "+fr")
+    fun frenchLocaleLocalizesTheMoveHint() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        launchLauncher()
+
+        startMoveFromTheTileMenu()
+
+        composeRule.onNodeWithText("Flèches pour déplacer, OK pour valider, Retour pour annuler").assertIsDisplayed()
+    }
+
+    @Test
+    fun remoteFocusStaysInsideTheTileMenu() {
         testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
         launchLauncher()
         longPressOk()
@@ -1087,12 +1207,6 @@ class LauncherUiTest {
             repeat(3) { pressKey(Key.DirectionDown) }
         }
         composeRule.onNodeWithText("Hide").assertIsFocused()
-        composeRule.onRoot().performKeyInput {
-            pressKey(Key.DirectionUp)
-            pressKey(Key.DirectionCenter)
-        }
-
-        composeRule.onNodeWithText("Move").assertIsFocused()
         assertEquals(listOf("Alpha", "Bravo"), visibleAppNames())
         assertEquals(emptyList<App>(), testApplication.appLauncher.launchedApps)
     }
@@ -1777,6 +1891,12 @@ class LauncherUiTest {
         composeRule.waitForIdle()
     }
 
+    /** Opens the Tile Menu of the focused Tile and chooses Move. */
+    private fun startMoveFromTheTileMenu() {
+        longPressOk()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+    }
+
     private fun closeSettingsFromApps() {
         pressBack()
         pressBack()
@@ -1910,9 +2030,11 @@ class LauncherUiTest {
             )
         }
 
+    /** The App names of the Tiles on screen, in reading order. */
     private fun visibleAppNames(): List<String> = composeRule
         .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription))
         .fetchSemanticsNodes()
+        .sortedWith(compareBy({ node -> node.boundsInRoot.center.y.toInt() }, { node -> node.boundsInRoot.center.x }))
         .map { node -> node.config[SemanticsProperties.ContentDescription].single() }
         .filterNot { label -> label == "Settings" || label == "Paramètres" }
 

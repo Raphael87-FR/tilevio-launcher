@@ -54,7 +54,7 @@ internal object RemoteTokens {
     val SettingsDivider = Color.White.copy(alpha = 0.14f)
 }
 
-private val activationKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+internal val activationKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 /**
  * While [enabled], makes an element focusable, activates it on KeyUp of an activation key
