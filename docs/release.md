@@ -47,19 +47,32 @@ keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab
 
 Replace `VERSION` with the installed build-tools version. Check for `jar verified.` and compare the certificate fingerprints with the expected Tilevio signing identity before distribution. Use the AAB for Google Play and the APK for GitHub Releases.
 
-Install the signed APK on the validation TV and complete every item in the [real-TV validation checklist](real-tv-validation.md). Do not publish the release if any item fails.
+The maintainer handles [real-TV validation](real-tv-validation.md). Their explicit go-ahead to publish confirms this step. Do not request a second checklist or treat an old PR description as the current test status.
 
-## Publish v0.4.0
+## Publish a GitHub release
 
-After validation passes and the user explicitly approves public publication, replace `<validated-commit-full-SHA>` below with the full 40-character SHA of the validated commit. The command creates the `v0.4.0` tag at that explicit target and publishes only the signed APK with installation notes:
+Use the repository’s [release skill](../.agents/skills/release/SKILL.md) or follow these steps manually. Set `version` to the validated version without the v prefix. Check the remote tag against the validated commit and check for an existing release before creating one. A merged PR or a tag alone does not publish an APK.
+
+For an existing remote tag and a missing release, use the validated APK and set `notes` to the path of a file containing the changes and installation instructions.
 
 ```bash
-cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/tilevio-0.4.0.apk
-gh release create v0.4.0 \
-  app/build/outputs/apk/release/tilevio-0.4.0.apk \
-  --target "<validated-commit-full-SHA>" \
-  --title "Tilevio Launcher v0.4.0" \
-  --notes "Install on Android TV or Google TV running Android 10 or later. Download the APK, allow your file manager to install unknown Apps when Android prompts you, and open the APK. After installation, open Tilevio, use the settings button to choose a Wallpaper and App visibility, and select Tilevio as your default HOME. If no HOME chooser appears, use the TV manufacturer's home-screen settings. See the README for details."
+asset="$(mktemp -d)/tilevio-$version.apk"
+cp app/build/outputs/apk/release/app-release.apk "$asset"
+gh release create "v$version" "$asset" --verify-tag \
+  --title "Tilevio Launcher v$version" --notes-file "$notes"
 ```
 
-Confirm that the release contains the intended signed APK and installation notes. Publishing a release does not by itself change repository visibility; do not change visibility as part of this process.
+If the tag is missing, replace `--verify-tag` with `--target "<validated-commit-full-SHA>"`. Never move an existing tag. Keep the AAB local and leave repository visibility unchanged.
+
+Include these installation instructions in the notes:
+
+> Install on Android TV or Google TV running Android 10 or later. Download the APK, allow your file manager to install unknown apps when Android prompts you, and open the APK. Open Tilevio settings to choose a wallpaper, manage visible apps, and set Tilevio as your default HOME. If no HOME chooser appears, use the TV manufacturer's home-screen settings.
+
+Verify the published release and compare the downloaded APK with the original:
+
+```bash
+gh release view "v$version" --json url,isDraft,isPrerelease,assets,body
+check="$(mktemp -d)"
+gh release download "v$version" -p "tilevio-$version.apk" -D "$check" &&
+  cmp "$asset" "$check/tilevio-$version.apk"
+```
