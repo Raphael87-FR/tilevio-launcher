@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp"
+    android:height="180dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:fillColor="#FAFCFF"
+        android:pathData="M110,106h172a22,22 0,0 1,22 22v52a22,22 0,0 1,-22 22H110a22,22 0,0 1,-22 -22v-52a22,22 0,0 1,22 -22Z M230,218h52a22,22 0,0 1,22 22v148a22,22 0,0 1,-22 22h-52a22,22 0,0 1,-22 -22V240a22,22 0,0 1,22 -22Z" />
+    <group
+        android:pivotX="376"
+        android:pivotY="148"
+        android:rotation="-10">
+        <path
+            android:fillColor="#56EACB"
+            android:pathData="M348,96h56a24,24 0,0 1,24 24v56a24,24 0,0 1,-24 24h-56a24,24 0,0 1,-24 -24v-56a24,24 0,0 1,24 -24Z" />
+    </group>
+</vector>

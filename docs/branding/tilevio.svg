@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Tilevio</title>
+  <rect width="512" height="512" fill="#14223A"/>
+  <g fill="#FAFCFF">
+    <rect x="88" y="106" width="216" height="96" rx="22"/>
+    <rect x="208" y="218" width="96" height="192" rx="22"/>
+  </g>
+  <rect x="324" y="96" width="104" height="104" rx="24" fill="#56EACB" transform="rotate(-10 376 148)"/>
+</svg>
