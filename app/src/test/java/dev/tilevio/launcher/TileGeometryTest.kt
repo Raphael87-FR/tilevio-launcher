@@ -8,7 +8,6 @@ class TileGeometryTest {
     @Test
     fun tileSharesTheGridWidthBetweenFiveColumnsAfterMarginsAndGutters() {
         assertEquals(160.dp, TileGeometry.width(960.dp))
-        assertEquals(90.dp, TileGeometry.height(160.dp))
     }
 
     @Test

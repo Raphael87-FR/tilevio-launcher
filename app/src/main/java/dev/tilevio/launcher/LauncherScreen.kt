@@ -221,27 +221,18 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                     },
                 )
             }
-            BoxWithConstraints(modifier = Modifier.weight(1f)) {
+            Box(modifier = Modifier.weight(1f)) {
                 if (state.apps.isEmpty()) {
                     EmptyCatalog(R.string.empty_catalog)
                 } else if (visibleApps.isEmpty()) {
                     EmptyCatalog(R.string.all_apps_hidden)
                 } else {
-                    val rowCount = (visibleApps.size + TileGeometry.COLUMN_COUNT - 1) / TileGeometry.COLUMN_COUNT
-                    val tileHeight = TileGeometry.height(TileGeometry.width(maxWidth))
-                    val gridHeight = tileHeight * rowCount + TileGeometry.GridGutter * (rowCount - 1)
-                    val verticalPadding = ((maxHeight - gridHeight) / 2).coerceAtLeast(TileGeometry.GridMargin)
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(TileGeometry.COLUMN_COUNT),
                         modifier = Modifier.fillMaxSize(),
                         state = gridState,
                         userScrollEnabled = !isOverlayVisible,
-                        contentPadding = PaddingValues(
-                            start = TileGeometry.GridMargin,
-                            top = verticalPadding,
-                            end = TileGeometry.GridMargin,
-                            bottom = verticalPadding,
-                        ),
+                        contentPadding = PaddingValues(TileGeometry.GridMargin),
                         horizontalArrangement = Arrangement.spacedBy(TileGeometry.GridGutter),
                         verticalArrangement = Arrangement.spacedBy(TileGeometry.GridGutter),
                     ) {

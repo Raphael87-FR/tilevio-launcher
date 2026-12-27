@@ -1736,7 +1736,7 @@ class LauncherUiTest {
 
     @Test
     @Config(qualifiers = "w1280dp-h720dp")
-    fun nineAppsUseACenteredFiveColumnGridWithRegularGeometry() {
+    fun nineAppsUseATopAlignedFiveColumnGridWithRegularGeometry() {
         testApplication.launchableApps.apps = (1..9).map { index ->
             app("App $index", "app$index")
         }
@@ -1780,8 +1780,15 @@ class LauncherUiTest {
             .fetchSemanticsNode().boundsInRoot
         val bodyTop = settingsBounds.bottom + 24 * density
         val topSpace = firstRow.first().top - bodyTop
-        val bottomSpace = rootBounds.bottom - secondRow.first().bottom
-        assertEquals("Vertical centering", topSpace, bottomSpace, 1f)
+        assertEquals("Top margin", margin, topSpace, 1f)
+
+        testApplication.launchableApps.apps += listOf(app("Bravo", "bravo"), app("Charlie", "charlie"))
+        composeRule.runOnUiThread { testApplication.packageChangeEvents.emit() }
+        composeRule.onNodeWithContentDescription("Charlie").assertIsDisplayed()
+        tiles.forEach { (label, bounds) ->
+            val updated = composeRule.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
+            assertEquals("$label top after adding a third row", bounds.top, updated.top, 1f)
+        }
     }
 
     @Test
