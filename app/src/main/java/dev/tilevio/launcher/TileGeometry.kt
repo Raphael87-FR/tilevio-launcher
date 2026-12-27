@@ -15,8 +15,6 @@ internal object TileGeometry {
 
     fun width(gridWidth: Dp): Dp = (gridWidth - GridMargin * 2 - GridGutter * (COLUMN_COUNT - 1)) / COLUMN_COUNT
 
-    fun height(tileWidth: Dp): Dp = tileWidth / ASPECT_RATIO
-
     /** Width of a Tile on a full-width grid, rounded up so its banner is not upscaled. */
     fun bannerWidthPx(displayWidthPx: Int, density: Float): Int = with(Density(density)) {
         ceil(width(displayWidthPx.toDp()).toPx()).toInt()
