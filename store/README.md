@@ -102,6 +102,10 @@ Rediscover the simplicity of a clean, personalized home screen.
 
 ## Images
 
+[![Tilevio feature graphic](images/feature-graphic.png)](images/feature-graphic.png)
+
+[Google Play feature graphic (1024 × 500 PNG)](images/feature-graphic.png)
+
 [![Tilevio app icon](images/icon.png)](images/icon.png)
 
 [Google Play icon (512 × 512 PNG)](images/icon.png) · [Original artwork (SVG)](../docs/branding/tilevio.svg)
