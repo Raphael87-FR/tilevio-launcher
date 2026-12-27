@@ -1815,6 +1815,22 @@ class LauncherUiTest {
 
     @Test
     @Config(qualifiers = "w1280dp-h720dp")
+    fun singleUpFromSecondRowStopsOnFirstTile() {
+        testApplication.launchableApps.apps = (1..6).map { app("App $it", "app$it") }
+        launchLauncher()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        composeRule.onNodeWithContentDescription("App 6").assertIsFocused()
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        composeRule.onNodeWithContentDescription("Settings").assertIsNotFocused()
+        composeRule.onNodeWithContentDescription("App 1").assertIsFocused()
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h720dp")
     fun remoteNavigationUsesAndActivatesTheIncompleteFinalRow() {
         testApplication.launchableApps.apps = (1..9).map { index ->
             app("App $index", "app$index")
