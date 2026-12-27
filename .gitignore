@@ -7,3 +7,9 @@ local.properties
 **/build/
 *.iml
 .DS_Store
+
+# Branding experiments
+/docs/branding/comparaison.png
+/docs/branding/tilevio-grid.*
+/docs/branding/tilevio-play.*
+/docs/branding/tilevio-tv.*
