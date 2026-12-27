@@ -57,6 +57,7 @@ Kotlin and Jetpack Compose for TV. See [ADR 0001](docs/adr/0001-use-compose-for-
 
 ## Project docs
 
+- [Google Play listing](store/README.md) with French and English copy and artwork.
 - [GLOSSARY.md](GLOSSARY.md): domain vocabulary (Launcher, App, Tile, Wallpaper…)
 - [docs/adr/](docs/adr/): architecture decisions
 - Issues and specs are tracked in [GitHub Issues](https://github.com/Raphael87-FR/tilevio-launcher/issues)
