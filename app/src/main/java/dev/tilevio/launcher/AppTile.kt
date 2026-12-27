@@ -16,15 +16,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -68,14 +64,7 @@ fun AppTile(
                 .aspectRatio(TileGeometry.ASPECT_RATIO)
                 .clip(RoundedCornerShape(RemoteTokens.TileCornerRadius))
                 .onGloballyPositioned { coordinates -> bounds = coordinates.boundsInRoot() }
-                .onKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyUp && event.key == Key.DirectionUp && upFocusRequester != null) {
-                        upFocusRequester.requestFocus()
-                        true
-                    } else {
-                        false
-                    }
-                }
+                .focusProperties { if (upFocusRequester != null) up = upFocusRequester }
                 .remoteInteractive(
                     onActivate = onOpen,
                     focusStyle = { focused -> tileFocusOutline(focused) },
