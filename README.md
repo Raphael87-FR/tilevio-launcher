@@ -27,7 +27,7 @@ Low resource use is a permanent design rule: no resident services, no background
 
 The APK is written to `app/build/outputs/apk/debug/`.
 
-To build an unsigned release APK, run `./gradlew assembleRelease`. The APK is written to `app/build/outputs/apk/release/`. Maintainers can follow the [release guide](docs/release.md) to create a private release key, sign and verify the APK, and publish it after validation.
+Run `./gradlew bundleRelease` for the Play Store bundle or `./gradlew assembleRelease` for the release APK. Gradle signs both automatically when a local `key.properties` file is configured. Without it, release builds are unsigned. See the [release guide](docs/release.md) for setup and verification.
 
 ## Install
 
