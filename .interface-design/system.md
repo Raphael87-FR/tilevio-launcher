@@ -106,11 +106,11 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 
 ### Settings rows
 
-- Each Settings option is a full-width row of at least 52dp: label on the left, value and mark on the right.
+- Each Settings option is a full-width row of at least 52dp: Wallpaper and Apps show the value below the label, with the chevron centered vertically on the right.
 - The panel takes `settings-panel-tint`. Secondary text, dividers, radio marks and switches use translucent white, never fixed greys, so they stay legible on any tint; the thumb of an "on" switch takes the panel tint.
 - Rows have no resting container or border. Remote focus fills the row with `settings-row-focused`; the text stays white.
 - A row that opens a deeper level or a system screen (the Default Home request) ends with a chevron.
-- A row that leaves Tilevio for the TV's own settings (TV Settings) ends with an outward arrow instead.
+- A row that leaves Tilevio for the TV's own settings (TV Settings) ends with a gear instead.
 
 ### Wallpaper
 
