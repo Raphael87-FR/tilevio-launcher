@@ -140,10 +140,11 @@ private fun ColumnScope.MainSettings(
             onClick = { onOpenLevel(SettingsLevel.Wallpaper) },
             focusRequester = wallpaperFocusRequester,
         ) {
-            RowLabel(stringResource(R.string.wallpaper))
-            state.wallpaper?.let { selection ->
-                WallpaperPreview(selection, shape = CircleShape, modifier = Modifier.size(14.dp))
-                RowValue(stringResource(selection.labelRes))
+            SettingsSummary(stringResource(R.string.wallpaper)) {
+                state.wallpaper?.let { selection ->
+                    WallpaperPreview(selection, shape = CircleShape, modifier = Modifier.size(14.dp))
+                    RowValue(stringResource(selection.labelRes))
+                }
             }
             Chevron()
         }
@@ -151,20 +152,21 @@ private fun ColumnScope.MainSettings(
             onClick = { onOpenLevel(SettingsLevel.Apps) },
             focusRequester = appsFocusRequester,
         ) {
-            RowLabel(stringResource(R.string.apps))
-            val hiddenCount = state.hiddenApps.size
-            RowValue(
-                if (hiddenCount == 0) {
-                    stringResource(R.string.all_apps_visible)
-                } else {
-                    pluralStringResource(R.plurals.hidden_app_count, hiddenCount, hiddenCount)
-                },
-            )
+            SettingsSummary(stringResource(R.string.apps)) {
+                val hiddenCount = state.hiddenApps.size
+                RowValue(
+                    if (hiddenCount == 0) {
+                        stringResource(R.string.all_apps_visible)
+                    } else {
+                        pluralStringResource(R.plurals.hidden_app_count, hiddenCount, hiddenCount)
+                    },
+                )
+            }
             Chevron()
         }
         SettingsRow(onClick = onOpenTvSettings, focusRequester = null) {
             RowLabel(stringResource(R.string.tv_settings))
-            OutwardMark()
+            SettingsMark()
         }
         if (!isDefaultHome) {
             SettingsRow(
@@ -305,10 +307,26 @@ internal fun SettingsRow(
 }
 
 @Composable
+private fun RowScope.SettingsSummary(label: String, summary: @Composable () -> Unit) {
+    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SettingsLabel(label)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { summary() }
+    }
+}
+
+@Composable
 internal fun RowScope.RowLabel(text: String) {
+    SettingsLabel(text, Modifier.weight(1f))
+}
+
+@Composable
+private fun SettingsLabel(text: String, modifier: Modifier = Modifier) {
     BasicText(
         text = text,
-        modifier = Modifier.weight(1f),
+        modifier = modifier,
         style = TextStyle(color = Color.White, fontSize = 18.sp),
     )
 }
@@ -330,11 +348,10 @@ private fun Chevron() {
     )
 }
 
-/** Ends a row that leaves Tilevio for another app's screen. */
 @Composable
-private fun OutwardMark() {
+private fun SettingsMark() {
     Image(
-        painter = painterResource(R.drawable.ic_open_external),
+        painter = painterResource(R.drawable.ic_settings),
         contentDescription = null,
         modifier = Modifier.size(20.dp).alpha(0.6f),
     )

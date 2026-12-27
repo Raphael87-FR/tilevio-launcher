@@ -1555,6 +1555,26 @@ class LauncherUiTest {
 
     @Test
     @Config(qualifiers = "+fr")
+    fun frenchSettingsShowValuesBelowSingleLineLabels() {
+        testApplication.launchableApps.apps = (1..6).map { app("App $it", "app$it") }
+        repeat(6) { testApplication.appVisibilityStore.setHidden("example.app${it + 1}", true) }
+        launchLauncher()
+        composeRule.onNodeWithContentDescription("Paramètres").requestFocus()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+
+        fun bounds(text: String) = composeRule.onNodeWithText(text, useUnmergedTree = true)
+            .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+
+        val lineHeight = bounds("Paramètres de la TV").height
+        for ((label, value) in listOf("Fond d’écran" to "Anthracite", "Applications" to "6 applications masquées")) {
+            val title = bounds(label)
+            assertEquals(label, lineHeight, title.height, 1f)
+            assertTrue(value, bounds(value).top >= title.bottom)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+fr")
     fun frenchLocaleLocalizesSettingsAndErrors() {
         testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
         testApplication.defaultHomeAdapter.isHeld = false
