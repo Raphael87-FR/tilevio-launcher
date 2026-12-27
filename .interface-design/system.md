@@ -107,6 +107,7 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 ### Settings rows
 
 - Each Settings option is a full-width row of at least 52dp: Wallpaper and Apps show the value below the label, with the chevron centered vertically on the right.
+- Settings uses two exceptions to the 4dp spacing base. Leave 2dp between rows and 2dp between the label and its value in the Wallpaper and Apps rows to keep each pair visually grouped.
 - The panel takes `settings-panel-tint`. Secondary text, dividers, radio marks and switches use translucent white, never fixed greys, so they stay legible on any tint; the thumb of an "on" switch takes the panel tint.
 - Rows have no resting container or border. Remote focus fills the row with `settings-row-focused`; the text stays white.
 - A row that opens a deeper level or a system screen (the Default Home request) ends with a chevron.
@@ -145,3 +146,4 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - 2026-12-11. Settings rows become a plain list (variant A of the `prototype/settings-panel` prototype): no resting container or border, a translucent white fill under the remote focus. The main level lists Wallpaper and Apps, then the Default Home action only when needed; the "Default home active" confirmation is removed. Wallpaper gets its own level with a live preview of the focused choice. Back goes up one level and focuses the row that opened it. Full contract: GitHub issues #46 and #48.
 - 2026-12-12. The Settings panel surface follows the Wallpaper on screen (`settings-panel-tint`, replacing the fixed `settings-panel-surface`). An imported image's average color is derived once from its bounded decoded bitmap, off the main thread, with no image library. Full contract: GitHub issues #46 and #50.
 - 2026-12-12. The main level gains a TV Settings row after Apps that starts the TV's system settings; it ends with an outward arrow, not a chevron, since it leaves Tilevio. When no activity handles it, the usual message appears. Full contract: GitHub issues #46 and #51.
+- 2026-12-27. A gear replaces the outward arrow for TV Settings. Wallpaper and Apps keep their chevrons and place values below labels so long translations leave room for the full label.
