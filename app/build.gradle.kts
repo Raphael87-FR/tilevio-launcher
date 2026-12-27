@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -12,8 +14,20 @@ android {
         applicationId = "dev.tilevio.launcher"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
+    }
+
+    val keyFile = rootProject.file("key.properties")
+    if (keyFile.isFile) {
+        val keys = Properties().apply { keyFile.inputStream().use { load(it) } }
+        val releaseSigning = signingConfigs.create("release") {
+            storeFile = rootProject.file(keys.getProperty("storeFile"))
+            storePassword = keys.getProperty("storePassword")
+            keyAlias = keys.getProperty("keyAlias")
+            keyPassword = keys.getProperty("keyPassword")
+        }
+        buildTypes.getByName("release").signingConfig = releaseSigning
     }
 
     buildFeatures {

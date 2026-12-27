@@ -1,4 +1,4 @@
-# Release a signed APK
+# Release a signed APK or Android App Bundle
 
 These instructions are for a maintainer publishing Tilevio Launcher. Never commit a keystore, passwords, or files containing signing credentials. Publication requires explicit approval and must wait until the [real-TV validation checklist](real-tv-validation.md) passes.
 
@@ -22,44 +22,43 @@ keytool -genkeypair \
 
 Choose strong, unique passwords when prompted. Do not put passwords in the command line, shell history, environment files, source files, issues, or release notes. Do not copy the keystore into the checkout.
 
-## Build, sign, and verify
+## Configure local signing
 
-Run the standard checks and build the unsigned release APK from the commit being released:
+Create `key.properties` in the repository root with permissions `600`. Use a local editor to fill in the Java properties below. The file contains plaintext credentials and is ignored by Git. Use the existing Tilevio key for updates.
 
-```bash
-./gradlew test assembleDebug assembleRelease
+```properties
+storeFile=/absolute/path/to/tilevio-release.jks
+keyAlias=tilevio
+storePassword=<keystore password>
+keyPassword=<key password>
 ```
 
-Use the `zipalign` and `apksigner` tools from your installed Android SDK build-tools. Replace `$ANDROID_SDK/build-tools/VERSION` with an installed version. The signing command prompts for the keystore and key passwords without exposing them in shell history.
+## Build and verify
+
+Gradle signs release builds automatically when the file is present. Without the file, release artifacts are unsigned and debug builds and tests still work.
 
 ```bash
-"$ANDROID_SDK/build-tools/VERSION/zipalign" -p -f 4 \
-  app/build/outputs/apk/release/app-release-unsigned.apk \
-  app/build/outputs/apk/release/tilevio-0.3.0-aligned.apk
-
-"$ANDROID_SDK/build-tools/VERSION/apksigner" sign \
-  --ks "$HOME/.tilevio/signing/tilevio-release.jks" \
-  --ks-key-alias tilevio \
-  --out app/build/outputs/apk/release/tilevio-0.3.0.apk \
-  app/build/outputs/apk/release/tilevio-0.3.0-aligned.apk
-
+./gradlew test assembleDebug bundleRelease assembleRelease
+jarsigner -verify app/build/outputs/bundle/release/app-release.aab
+keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab
 "$ANDROID_SDK/build-tools/VERSION/apksigner" verify --verbose --print-certs \
-  app/build/outputs/apk/release/tilevio-0.3.0.apk
+  app/build/outputs/apk/release/app-release.apk
 ```
 
-Confirm that verification succeeds and that the printed certificate belongs to the dedicated Tilevio release key. Keep the unsigned and aligned intermediate APKs out of GitHub Releases. Generated APKs are already excluded by the repository's build-output rules; do not force-add them.
+Replace `VERSION` with the installed build-tools version. Check for `jar verified.` and compare the certificate fingerprints with the expected Tilevio signing identity before distribution. Use the AAB for Google Play and the APK for GitHub Releases.
 
 Install the signed APK on the validation TV and complete every item in the [real-TV validation checklist](real-tv-validation.md). Do not publish the release if any item fails.
 
-## Publish v0.3.0
+## Publish v0.4.0
 
-After validation passes and the user explicitly approves public publication, replace `<validated-commit-full-SHA>` below with the full 40-character SHA of the validated commit. The command creates the `v0.3.0` tag at that explicit target and publishes only the signed APK with installation notes:
+After validation passes and the user explicitly approves public publication, replace `<validated-commit-full-SHA>` below with the full 40-character SHA of the validated commit. The command creates the `v0.4.0` tag at that explicit target and publishes only the signed APK with installation notes:
 
 ```bash
-gh release create v0.3.0 \
-  app/build/outputs/apk/release/tilevio-0.3.0.apk \
+cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/tilevio-0.4.0.apk
+gh release create v0.4.0 \
+  app/build/outputs/apk/release/tilevio-0.4.0.apk \
   --target "<validated-commit-full-SHA>" \
-  --title "Tilevio Launcher v0.3.0" \
+  --title "Tilevio Launcher v0.4.0" \
   --notes "Install on Android TV or Google TV running Android 10 or later. Download the APK, allow your file manager to install unknown Apps when Android prompts you, and open the APK. After installation, open Tilevio, use the settings button to choose a Wallpaper and App visibility, and select Tilevio as your default HOME. If no HOME chooser appears, use the TV manufacturer's home-screen settings. See the README for details."
 ```
 
