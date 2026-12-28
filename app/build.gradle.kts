@@ -14,8 +14,8 @@ android {
         applicationId = "dev.tilevio.launcher"
         minSdk = 29
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 6
+        versionName = "0.4.2"
     }
 
     buildTypes.getByName("release") {
