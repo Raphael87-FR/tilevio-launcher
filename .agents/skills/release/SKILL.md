@@ -1,23 +1,23 @@
 ---
 name: release
-description: Préparer une version de Tilevio Launcher, vérifier son APK signé et publier ou compléter sa release GitHub sur demande. Utiliser pour /release, un changement de version ou une release manquante sur un tag existant.
+description: Prepare a Tilevio Launcher version, verify its signed APK, and publish or complete its GitHub release on request. Use for /release, version changes, or a missing release for an existing tag.
 ---
 
 # Release Tilevio
 
-Lire `docs/release.md`. Travailler sur `Raphael87-FR/tilevio-launcher`. Suivre séparément la version Android, le commit, le tag distant et la release GitHub avec son APK. Une PR fusionnée est déjà fermée. Une ancienne mention de tests en attente dans sa description ne la rouvre pas.
+Read `docs/release.md`. Work in `Raphael87-FR/tilevio-launcher`. Track the Android version, commit, remote tag, and GitHub release with its APK separately. A merged PR is closed even if its description still mentions pending tests.
 
-## Identifier le travail restant
+## Identify remaining work
 
-- Vérifier `git status -sb`, `app/build.gradle.kts`, les tags locaux et distants, `gh release list` et `gh release view vX.Y.Z`. Distinguer une absence confirmée d’une erreur réseau ou de droits. Vérifier la PR associée avec `gh pr view` si nécessaire.
-- Pour une nouvelle version, demander X.Y.Z si elle manque. Mettre à jour `versionName` et incrémenter `versionCode` une seule fois. Lancer les tests et builds du guide, vérifier les signatures et conserver l’APK signé avec son SHA-256 et la révision source.
-- Pour une version déjà préparée, reprendre l’APK validé sans bump ni reconstruction. Vérifier sa provenance et comparer le contenu Git en cas de commit de fusion. Si le binaire manque ou diverge, le signaler avant toute substitution.
-- Respecter les consignes Git du dépôt. Aucun commit, push ou changement de branche implicite. Ne jamais déplacer un tag. Si le tag distant manque, utiliser le SHA complet validé déjà présent sur GitHub comme cible de la release.
+- Check `git status -sb`, `app/build.gradle.kts`, local and remote tags, `gh release list`, and `gh release view vX.Y.Z`. Distinguish a confirmed absence from network or permission errors. Check the associated PR with `gh pr view` if needed.
+- For a new version, ask for X.Y.Z if missing. Update `versionName` and increment `versionCode` exactly once. Run the tests and builds in the guide, verify the signatures, and keep the signed APK with its SHA-256 digest and source revision.
+- For an existing build, reuse the verified APK without changing the version or rebuilding. Verify its origin and compare Git trees if a merge commit is involved. Report any missing or mismatched binary before substituting another one.
+- Follow the repository's Git instructions. Commit, push, or switch branches only when explicitly requested. Never move a tag. If the remote tag is missing, target the full verified commit SHA already on GitHub.
 
-## Vérifier et livrer
+## Verify and publish
 
-1. Vérifier le manifeste de l’APK avec `aapt dump badging` (dev.tilevio.launcher, version et code attendus). Vérifier avec `apksigner` et comparer l’empreinte SHA-256 du certificat à celle de l’APK GitHub précédent. Arrêter en cas de divergence. Copier le fichier sous `tilevio-X.Y.Z.apk` dans un dossier temporaire.
-2. Préparer les nouveautés en anglais depuis les changements visibles depuis la version précédente, avec les instructions d’installation du guide.
-3. Raphaël gère les essais TV. Son feu vert de publication suffit, sans redemander les résultats. Respecter tout échec connu non résolu. Si seule la préparation est demandée, donner le chemin de l’APK et indiquer que la publication reste à faire.
-4. Si la publication est demandée, suivre le guide. Réutiliser un brouillon ou compléter une release sans APK avec `gh release upload`. Si le fichier est déjà présent, comparer son contenu. Ne jamais écraser un fichier différent. Après une erreur, relire l’état distant avant de réessayer. Aucun envoi sur Google Play.
-5. Contrôler le tag distant, le statut publié, les notes et la pièce jointe. Télécharger l’APK dans un autre dossier et le comparer avec `cmp`. Donner le lien GitHub et le résultat. Un tag seul ne termine pas la publication.
+1. Check the APK manifest with `aapt dump badging` for `dev.tilevio.launcher` and the expected version name and code. Verify the signature with `apksigner` and compare the certificate's SHA-256 fingerprint with that of the previous GitHub APK. Stop on any mismatch. Copy the file to a temporary directory as `tilevio-X.Y.Z.apk`.
+2. Write release notes in English covering user-visible changes since the previous version. Include the installation instructions from the guide.
+3. Raphaël handles TV testing. Once he approves publication, proceed without asking for test results again. Respect any known unresolved failures. If asked only to prepare the release, provide the APK path and state that publication is still pending.
+4. When asked to publish, follow the guide. Reuse an existing draft or add a missing APK with `gh release upload`. If the file already exists, compare its contents. Never overwrite a different file. After an error, check the remote state before retrying. Never upload to Google Play.
+5. Verify the remote tag, publication status, release notes, and attached APK. Download the APK to a separate directory and compare it with the original using `cmp`. Report the GitHub link and comparison result. A tag alone does not complete publication.
