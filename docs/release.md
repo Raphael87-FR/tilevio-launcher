@@ -47,6 +47,41 @@ keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab
 
 Replace `VERSION` with the installed build-tools version. Check for `jar verified.` and compare the certificate fingerprints with the expected Tilevio signing identity before distribution. Use the AAB for Google Play and the APK for GitHub Releases.
 
+## Native symbols in Google Play
+
+For version 0.4.0 (code 4), the only native library is
+`libandroidx.graphics.path.so`, supplied by
+`androidx.graphics:graphics-path:1.1.0`. The four files in the release AAB
+matched the corresponding AAR entries byte for byte:
+
+| ABI | SHA-256 |
+| --- | --- |
+| arm64-v8a | `17ee8d0a8f3c2a7b7b2f0b4e1a93c09e4fbdd1c9bfb335fee238c2767c2c03c1` |
+| armeabi-v7a | `fb5c883968299dda07f2c8552f506aa69a7fff988f8f56285744e08797c4f7cc` |
+| x86 | `eec49b40872d5cde5f5156c22c94eee46beaa2d03f603eafc7700c1e7ab7070c` |
+| x86_64 | `c48fe70862aae15ba6fdb173d31a0285b3ae7ae2588f5d724f8d502a2208364c` |
+
+None contained `.symtab` or `.debug_*` sections. The cached Gradle module
+metadata lists the AAR, sources and version metadata, but no symbol artifact.
+No matching public symbol package was found. Android's
+[native symbols guide](https://developer.android.com/build/include-native-symbols)
+explains that dependency debug information may already be stripped. Setting
+`ndk.debugSymbolLevel` cannot restore it. The
+[AndroidX release notes](https://developer.android.com/jetpack/androidx/releases/graphics)
+and [source tree](https://android.googlesource.com/platform/frameworks/support/+/refs/heads/androidx-main/graphics/graphics-path/)
+are the places to check for a future supported publication. A fresh source build
+is not a matching symbol file for the shipped binary.
+
+Recheck when upgrading graphics-path or when AndroidX publishes matching
+symbols. Compare each ABI's GNU build ID with the shipped ELF and verify that
+the candidate contains symbols before including it or uploading it to Play.
+Until then, there is no verified symbol file to upload for this library; the
+Play warning may remain. This is independent of R8 mapping.
+
+To repeat the binary check, extract the AAR and AAB entries and use the NDK's
+`llvm-readelf -S -n` on each ELF to inspect sections and build IDs. Compare
+the files with `shasum -a 256` or `cmp`.
+
 The maintainer handles [real-TV validation](real-tv-validation.md). Their explicit go-ahead to publish confirms this step. Do not request a second checklist or treat an old PR description as the current test status.
 
 ## Publish a GitHub release
