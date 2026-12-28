@@ -33,8 +33,8 @@ _Avoid_: context menu
 
 **Settings**:
 The panel opened over the right side of the Launcher, from which the user chooses the Wallpaper, the Hidden Apps and the Default Home, or opens the TV's own system settings ("TV Settings"). The Launcher stays visible behind it.
-_Avoid_: settings screen, settings menu, paramètres
+_Avoid_: settings screen, settings menu
 
 **Wallpaper**:
 A static image or solid color chosen by the user and displayed behind the Tiles.
-_Avoid_: animated background, fond d’écran
+_Avoid_: animated background
