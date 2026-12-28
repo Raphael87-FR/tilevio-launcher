@@ -18,6 +18,11 @@ android {
         versionName = "0.4.0"
     }
 
+    buildTypes.getByName("release") {
+        isMinifyEnabled = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+    }
+
     val keyFile = rootProject.file("key.properties")
     if (keyFile.isFile) {
         val keys = Properties().apply { keyFile.inputStream().use { load(it) } }
