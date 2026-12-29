@@ -29,10 +29,10 @@ internal class LauncherState(
     }
     private var hiddenPackageNames by mutableStateOf(dependencies.appVisibilityStore.hiddenPackageNames)
     val visibleApps: List<App> by derivedStateOf {
-        apps.filterNot { app -> app.componentName.packageName in hiddenPackageNames }
+        apps.filterNot { app -> app.packageName in hiddenPackageNames }
     }
     val hiddenApps: List<App> by derivedStateOf {
-        apps.filter { app -> app.componentName.packageName in hiddenPackageNames }
+        apps.filter { app -> app.packageName in hiddenPackageNames }
     }
     var message: LauncherMessage? by mutableStateOf(null)
         private set
@@ -96,7 +96,7 @@ internal class LauncherState(
     }
 
     fun setHidden(app: App, hidden: Boolean) {
-        dependencies.appVisibilityStore.setHidden(app.componentName.packageName, hidden)
+        dependencies.appVisibilityStore.setHidden(app.packageName, hidden)
         hiddenPackageNames = dependencies.appVisibilityStore.hiddenPackageNames
     }
 
@@ -128,8 +128,8 @@ internal class LauncherState(
         visible.add(to, visible.removeAt(from))
         val refilled = visible.iterator()
         val order = apps.map { current ->
-            if (current.componentName.packageName in hiddenPackageNames) current else refilled.next()
-        }.map { current -> current.componentName.packageName }
+            if (current.packageName in hiddenPackageNames) current else refilled.next()
+        }.map { current -> current.packageName }
         mode = move.copy(order = order)
     }
 
@@ -139,7 +139,7 @@ internal class LauncherState(
         val movedApps = apps
         mode = LauncherMode.Tiles
         if (movedApps == apps) return
-        launcherOrder = movedApps.map { app -> app.componentName.packageName }
+        launcherOrder = movedApps.map { app -> app.packageName }
         dependencies.launcherOrderStore.store(launcherOrder)
     }
 
@@ -174,16 +174,16 @@ private fun List<App>.sortedByLabel(): List<App> {
     return sortedWith { left, right ->
         collator.compare(left.label, right.label)
             .takeUnless { result -> result == 0 }
-            ?: left.componentName.packageName.compareTo(right.componentName.packageName)
+            ?: left.packageName.compareTo(right.packageName)
     }
 }
 
 /** The Apps of [order] first, in that order, then the others in their current order. */
 private fun List<App>.inLauncherOrder(order: List<String>): List<App> {
-    val byPackageName = associateBy { app -> app.componentName.packageName }
+    val byPackageName = associateBy { app -> app.packageName }
     val ordered = order.distinct().mapNotNull(byPackageName::get)
     val orderedPackageNames = order.toSet()
-    return ordered + filterNot { app -> app.componentName.packageName in orderedPackageNames }
+    return ordered + filterNot { app -> app.packageName in orderedPackageNames }
 }
 
 sealed interface LauncherMessage {
