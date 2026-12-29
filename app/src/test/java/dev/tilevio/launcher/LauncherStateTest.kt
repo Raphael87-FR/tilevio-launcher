@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Looper
+import androidx.compose.ui.geometry.Rect
 import androidx.test.core.app.ApplicationProvider
 import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +31,7 @@ class LauncherStateTest {
     private val launcherOrderStore = FakeLauncherOrderStore()
     private val packageChangeEvents = FakePackageChangeEvents()
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val anchor = Rect(0f, 0f, 160f, 90f)
     private val scope = CoroutineScope(Job() + Dispatchers.Main.immediate)
 
     @After
@@ -71,17 +73,17 @@ class LauncherStateTest {
         val state = launcherState()
         val appA = state.apps.first()
 
-        state.startMove(appA)
+        state.startMoveOf(appA)
         state.move(1)
         state.move(TileGeometry.COLUMN_COUNT)
 
         assertEquals("bcdefga".map { letter -> "App $letter" }, state.visibleApps.map(App::label))
-        assertEquals(appA, state.movingApp)
+        assertEquals(appA.key, (state.mode as LauncherMode.Move).appKey)
         assertEquals(emptyList<String>(), launcherOrderStore.packageNames)
 
         state.commitMove()
 
-        assertEquals(null, state.movingApp)
+        assertEquals(LauncherMode.Tiles, state.mode)
         assertEquals("bcdefga".map { letter -> "example.$letter" }, launcherOrderStore.packageNames)
     }
 
@@ -90,11 +92,11 @@ class LauncherStateTest {
         launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
         val state = launcherState()
 
-        state.startMove(state.apps.first())
+        state.startMoveOf(state.apps.first())
         state.move(-1)
         state.commitMove()
 
-        assertEquals(null, state.movingApp)
+        assertEquals(LauncherMode.Tiles, state.mode)
         assertEquals(emptyList<String>(), launcherOrderStore.packageNames)
     }
 
@@ -102,7 +104,7 @@ class LauncherStateTest {
     fun movedTileStopsAtTheEndsOfTheGrid() {
         launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
         val state = launcherState()
-        state.startMove(state.apps[1])
+        state.startMoveOf(state.apps[1])
 
         state.move(-TileGeometry.COLUMN_COUNT)
         assertEquals(listOf("Bravo", "Alpha", "Charlie"), state.visibleApps.map(App::label))
@@ -123,7 +125,7 @@ class LauncherStateTest {
         val state = launcherState()
         state.setHidden(state.apps[1], hidden = true)
 
-        state.startMove(state.apps.first())
+        state.startMoveOf(state.apps.first())
         state.move(1)
         state.commitMove()
 
@@ -139,11 +141,11 @@ class LauncherStateTest {
         launcherOrderStore.store(listOf("example.charlie"))
         val state = launcherState()
 
-        state.startMove(state.apps.first())
+        state.startMoveOf(state.apps.first())
         state.move(2)
-        state.cancelMove()
+        state.back()
 
-        assertEquals(null, state.movingApp)
+        assertEquals(LauncherMode.Tiles, state.mode)
         assertEquals(listOf("Charlie", "Alpha", "Bravo"), state.visibleApps.map(App::label))
         assertEquals(listOf("example.charlie"), launcherOrderStore.packageNames)
     }
@@ -158,7 +160,7 @@ class LauncherStateTest {
         packageChangeEvents.emit()
 
         assertEquals(listOf("Delta", "Bravo", "Alpha"), state.visibleApps.map(App::label))
-        state.startMove(state.apps.last())
+        state.startMoveOf(state.apps.last())
         state.move(-1)
         state.commitMove()
         assertEquals(listOf("example.delta", "example.alpha", "example.bravo"), launcherOrderStore.packageNames)
@@ -168,7 +170,7 @@ class LauncherStateTest {
     fun uninstallingTheMovedAppEndsTheMove() {
         launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
         val state = launcherState()
-        state.startMove(state.apps.first())
+        state.startMoveOf(state.apps.first())
         state.move(1)
 
         launchableApps.apps = listOf(app("Bravo", "bravo"), app("Charlie", "charlie"))
@@ -176,8 +178,145 @@ class LauncherStateTest {
         launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
         packageChangeEvents.emit()
 
-        assertEquals(null, state.movingApp)
+        assertEquals(LauncherMode.Tiles, state.mode)
         assertEquals(listOf("Alpha", "Bravo", "Charlie"), state.visibleApps.map(App::label))
+    }
+
+    @Test
+    fun settingsOpensOnItsMainLevelFromTheTilesOnly() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        val state = launcherState()
+        val alpha = state.apps.first()
+
+        state.openTileMenu(alpha, anchor)
+        state.openSettings()
+        assertEquals(LauncherMode.TileMenu(alpha.key, anchor), state.mode)
+
+        state.startMove()
+        val move = state.mode
+        state.openSettings()
+        assertEquals(LauncherMode.Move(alpha.key, emptyList()), move)
+        assertEquals(move, state.mode)
+
+        state.commitMove()
+        state.openSettings()
+        assertEquals(LauncherMode.Settings(SettingsLevel.Main()), state.mode)
+    }
+
+    @Test
+    fun tileMenuOpensFromTheTilesOnly() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        val state = launcherState()
+        val (alpha, bravo) = state.apps
+
+        state.openSettings()
+        state.openTileMenu(alpha, anchor)
+        assertEquals(LauncherMode.Settings(SettingsLevel.Main()), state.mode)
+
+        state.home()
+        state.startMoveOf(alpha)
+        state.openTileMenu(bravo, anchor)
+        assertEquals(alpha.key, (state.mode as LauncherMode.Move).appKey)
+    }
+
+    @Test
+    fun moveAndHideDoNothingWithoutTheTileMenu() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"))
+        val state = launcherState()
+
+        state.startMove()
+        state.hide()
+        state.openSettingsLevel(SettingsLevel.Deeper.Apps)
+
+        assertEquals(LauncherMode.Tiles, state.mode)
+        assertEquals(emptyList<App>(), state.hiddenApps)
+    }
+
+    @Test
+    fun hidingFromTheTileMenuClosesItAndSaysSo() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        val state = launcherState()
+        state.openTileMenu(state.apps.first(), anchor)
+
+        state.hide()
+
+        assertEquals(LauncherMode.Tiles, state.mode)
+        assertEquals(listOf("Bravo"), state.visibleApps.map(App::label))
+        assertEquals(LauncherMessage.AppHidden("Alpha"), state.message)
+    }
+
+    @Test
+    fun backLeavesADeeperSettingsLevelForTheMainOneThenForTheTiles() {
+        val state = launcherState()
+        state.openSettings()
+        state.openSettingsLevel(SettingsLevel.Deeper.Apps)
+        assertEquals(LauncherMode.Settings(SettingsLevel.Deeper.Apps), state.mode)
+
+        state.back()
+        assertEquals(
+            LauncherMode.Settings(SettingsLevel.Main(returnedFrom = SettingsLevel.Deeper.Apps)),
+            state.mode,
+        )
+        state.back()
+        assertEquals(LauncherMode.Tiles, state.mode)
+        state.back()
+        assertEquals(LauncherMode.Tiles, state.mode)
+
+        state.openSettings()
+        assertEquals(LauncherMode.Settings(SettingsLevel.Main()), state.mode)
+    }
+
+    @Test
+    fun backClosesTheTileMenu() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"))
+        val state = launcherState()
+        state.openTileMenu(state.apps.first(), anchor)
+
+        state.back()
+
+        assertEquals(LauncherMode.Tiles, state.mode)
+    }
+
+    @Test
+    fun homeGoesBackToTheTilesFromAnyMode() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        val state = launcherState()
+
+        state.openTileMenu(state.apps.first(), anchor)
+        state.home()
+        assertEquals(LauncherMode.Tiles, state.mode)
+
+        state.openSettings()
+        state.openSettingsLevel(SettingsLevel.Deeper.Wallpaper)
+        state.home()
+        assertEquals(LauncherMode.Tiles, state.mode)
+
+        state.startMoveOf(state.apps.first())
+        state.move(1)
+        state.home()
+        assertEquals(LauncherMode.Tiles, state.mode)
+        assertEquals(listOf("Alpha", "Bravo"), state.visibleApps.map(App::label))
+        assertEquals(emptyList<String>(), launcherOrderStore.packageNames)
+    }
+
+    @Test
+    fun uninstallingTheAppOfTheTileMenuClosesItForGood() {
+        val alpha = app("Alpha", "alpha")
+        val bravo = app("Bravo", "bravo")
+        launchableApps.apps = listOf(alpha, bravo)
+        val state = launcherState()
+        state.openTileMenu(alpha, anchor)
+
+        launchableApps.apps = listOf(alpha)
+        packageChangeEvents.emit()
+        assertEquals(LauncherMode.TileMenu(alpha.key, anchor), state.mode)
+
+        launchableApps.apps = listOf(bravo)
+        packageChangeEvents.emit()
+        assertEquals(LauncherMode.Tiles, state.mode)
+        launchableApps.apps = listOf(alpha, bravo)
+        packageChangeEvents.emit()
+        assertEquals(LauncherMode.Tiles, state.mode)
     }
 
     @Test
@@ -318,6 +457,12 @@ class LauncherStateTest {
         assertEquals(LauncherMessage.TvSettingsFailure, state.message)
         idleMainLooper(1_000)
         assertEquals(null, state.message)
+    }
+
+    /** Opens the Tile Menu of [app] and chooses Move. */
+    private fun LauncherState.startMoveOf(app: App) {
+        openTileMenu(app, anchor)
+        startMove()
     }
 
     private fun idleMainLooper(milliseconds: Long) {

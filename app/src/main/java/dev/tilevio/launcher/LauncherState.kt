@@ -5,6 +5,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
 import java.text.Collator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -12,16 +13,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class LauncherState(
+/** The Apps, their Launcher order, and the [mode], whose every transition is decided here. */
+internal class LauncherState(
     private val dependencies: LauncherDependencies,
     private val scope: CoroutineScope,
 ) {
     private val ioDispatcher = dependencies.ioDispatcher
+    var mode: LauncherMode by mutableStateOf(LauncherMode.Tiles)
+        private set
     /** The installed Apps, alphabetically. */
     private var catalog: List<App> by mutableStateOf(emptyList())
     private var launcherOrder: List<String> by mutableStateOf(dependencies.launcherOrderStore.packageNames)
-    /** Every App, Hidden Apps included, in Launcher order. */
-    val apps: List<App> by derivedStateOf { catalog.inLauncherOrder(launcherOrder) }
+    /** Every App, Hidden Apps included, in Launcher order, or in the order of the current move. */
+    val apps: List<App> by derivedStateOf {
+        catalog.inLauncherOrder((mode as? LauncherMode.Move)?.order ?: launcherOrder)
+    }
     private var hiddenPackageNames by mutableStateOf(dependencies.appVisibilityStore.hiddenPackageNames)
     val visibleApps: List<App> by derivedStateOf {
         apps.filterNot { app -> app.componentName.packageName in hiddenPackageNames }
@@ -29,10 +35,6 @@ class LauncherState(
     val hiddenApps: List<App> by derivedStateOf {
         apps.filter { app -> app.componentName.packageName in hiddenPackageNames }
     }
-    private var movingAppKey: String? by mutableStateOf(null)
-    /** The App whose Tile the remote moves, if any. */
-    val movingApp: App? by derivedStateOf { apps.find { app -> app.key == movingAppKey } }
-    private var orderBeforeMove: List<String> = emptyList()
     var message: LauncherMessage? by mutableStateOf(null)
         private set
     private var loadJob: Job? = null
@@ -50,9 +52,47 @@ class LauncherState(
         loadJob = scope.launch {
             val known = catalog
             catalog = withContext(ioDispatcher) { dependencies.launchableApps.load(known).sortedByLabel() }
-            // A move whose App went away does not come back with it.
-            if (movingAppKey != null && movingApp == null) cancelMove()
+            leaveModeOfMissingApp()
         }
+    }
+
+    /** Ends the Tile Menu or the move of an App that went away, so that it does not come back with it. */
+    private fun leaveModeOfMissingApp() {
+        val appKey = when (val mode = mode) {
+            is LauncherMode.TileMenu -> mode.appKey
+            is LauncherMode.Move -> mode.appKey
+            LauncherMode.Tiles, is LauncherMode.Settings -> return
+        }
+        if (apps.none { app -> app.key == appKey }) mode = LauncherMode.Tiles
+    }
+
+    /** Opens Settings on its main level, unless the Tile Menu or a move has the remote. */
+    fun openSettings() {
+        if (mode == LauncherMode.Tiles) mode = LauncherMode.Settings(SettingsLevel.Main())
+    }
+
+    fun openSettingsLevel(level: SettingsLevel.Deeper) {
+        if (mode is LauncherMode.Settings) mode = LauncherMode.Settings(level)
+    }
+
+    /** Opens the Tile Menu of [app] under [anchor], the bounds of its Tile, unless something else has the remote. */
+    fun openTileMenu(app: App, anchor: Rect) {
+        if (mode == LauncherMode.Tiles) mode = LauncherMode.TileMenu(app.key, anchor)
+    }
+
+    /** Leaves the current mode by one step: a deeper Settings level for the main one, anything else for the Tiles. */
+    fun back() {
+        val level = (mode as? LauncherMode.Settings)?.level
+        mode = if (level is SettingsLevel.Deeper) {
+            LauncherMode.Settings(SettingsLevel.Main(returnedFrom = level))
+        } else {
+            LauncherMode.Tiles
+        }
+    }
+
+    /** Goes back to the Tiles from any mode. A move under way is cancelled. */
+    fun home() {
+        mode = LauncherMode.Tiles
     }
 
     fun setHidden(app: App, hidden: Boolean) {
@@ -60,16 +100,19 @@ class LauncherState(
         hiddenPackageNames = dependencies.appVisibilityStore.hiddenPackageNames
     }
 
-    /** Hides [app] and says where to show it again. */
-    fun hide(app: App) {
+    /** Hides the App of the Tile Menu and says where to show it again. */
+    fun hide() {
+        val menu = mode as? LauncherMode.TileMenu ?: return
+        val app = apps.find { app -> app.key == menu.appKey } ?: return
+        mode = LauncherMode.Tiles
         setHidden(app, hidden = true)
         show(LauncherMessage.AppHidden(app.label))
     }
 
-    /** Lifts the Tile of [app], so that [move] carries it until [commitMove] or [cancelMove]. */
-    fun startMove(app: App) {
-        movingAppKey = app.key
-        orderBeforeMove = launcherOrder
+    /** Lifts the Tile of the Tile Menu, so that [move] carries it until [commitMove], or until [back] or [home] cancels. */
+    fun startMove() {
+        val menu = mode as? LauncherMode.TileMenu ?: return
+        mode = LauncherMode.Move(menu.appKey, launcherOrder)
     }
 
     /**
@@ -77,36 +120,27 @@ class LauncherState(
      * Hidden Apps keep their slots; the visible slots are refilled with the new visible sequence.
      */
     fun move(offset: Int) {
-        val app = movingApp ?: return
+        val move = mode as? LauncherMode.Move ?: return
         val visible = visibleApps.toMutableList()
-        val from = visible.indexOf(app)
+        val from = visible.indexOfFirst { app -> app.key == move.appKey }
         val to = (from + offset).coerceIn(0, visible.lastIndex)
         if (to == from) return
         visible.add(to, visible.removeAt(from))
         val refilled = visible.iterator()
-        launcherOrder = apps.map { current ->
+        val order = apps.map { current ->
             if (current.componentName.packageName in hiddenPackageNames) current else refilled.next()
         }.map { current -> current.componentName.packageName }
+        mode = move.copy(order = order)
     }
 
     /** Stores the order of the move, without the Apps that are no longer installed; a move that changed nothing stores nothing. */
     fun commitMove() {
-        if (movingAppKey == null) return
-        movingAppKey = null
-        val packageNames = apps.map { app -> app.componentName.packageName }
-        if (packageNames == catalog.inLauncherOrder(orderBeforeMove).map { app -> app.componentName.packageName }) {
-            launcherOrder = orderBeforeMove
-            return
-        }
-        launcherOrder = packageNames
+        if (mode !is LauncherMode.Move) return
+        val movedApps = apps
+        mode = LauncherMode.Tiles
+        if (movedApps == apps) return
+        launcherOrder = movedApps.map { app -> app.componentName.packageName }
         dependencies.launcherOrderStore.store(launcherOrder)
-    }
-
-    /** Restores the order from before the move. */
-    fun cancelMove() {
-        if (movingAppKey == null) return
-        movingAppKey = null
-        launcherOrder = orderBeforeMove
     }
 
     fun launch(app: App) {
