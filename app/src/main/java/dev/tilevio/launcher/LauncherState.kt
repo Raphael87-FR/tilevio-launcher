@@ -1,13 +1,11 @@
 package dev.tilevio.launcher
 
 import android.content.ActivityNotFoundException
-import android.net.Uri
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.text.Collator
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -35,49 +33,10 @@ class LauncherState(
     /** The App whose Tile the remote moves, if any. */
     val movingApp: App? by derivedStateOf { apps.find { app -> app.key == movingAppKey } }
     private var orderBeforeMove: List<String> = emptyList()
-    /** Null while a stored image remains to be decoded. */
-    var wallpaper: WallpaperSelection? by mutableStateOf(dependencies.wallpaperStore.knownSelection)
-        private set
-    /** The last imported image, selected or not, once known: see [loadImportedImage]. */
-    var importedImage: WallpaperSelection.Image? by mutableStateOf(wallpaper as? WallpaperSelection.Image)
-        private set
-    private var previewedWallpaper: WallpaperSelection? by mutableStateOf(null)
-    /** The Wallpaper on screen: the previewed one, else the selected one. */
-    val displayedWallpaper: WallpaperSelection? by derivedStateOf { previewedWallpaper ?: wallpaper }
     var message: LauncherMessage? by mutableStateOf(null)
         private set
     private var loadJob: Job? = null
-    private val wallpaperLoadJob = if (wallpaper == null) {
-        scope.launch { show(withContext(ioDispatcher) { dependencies.wallpaperStore.selection }) }
-    } else {
-        null
-    }
-    private var imageLoadJob: Job? = null
-    private var importJob: Job? = null
     private var messageJob: Job? = null
-
-    init {
-        // An import outlives the Activity that started it: the store reports it to the Activity that replaced it.
-        val unwatchWallpaper = dependencies.wallpaperStore.watchSelection(::showStoredWallpaper)
-        scope.coroutineContext[Job]?.invokeOnCompletion { unwatchWallpaper() }
-        // A change between the first read of the Wallpaper and the watch above was not reported.
-        showStoredWallpaper()
-    }
-
-    private fun showStoredWallpaper() {
-        scope.launch {
-            val selection = dependencies.wallpaperStore.knownSelection ?: return@launch
-            wallpaperLoadJob?.cancel()
-            show(selection)
-        }
-    }
-
-    private fun show(selection: WallpaperSelection) {
-        wallpaper = selection
-        if (selection is WallpaperSelection.Image) {
-            importedImage = selection
-        }
-    }
 
     /** Loads the App catalog and reloads it on package changes until the returned function is called. */
     fun watchCatalog(): () -> Unit {
@@ -157,50 +116,6 @@ class LauncherState(
         }
     }
 
-    fun selectWallpaper(wallpaper: Wallpaper) {
-        wallpaperLoadJob?.cancel()
-        importJob?.cancel()
-        dependencies.wallpaperStore.select(wallpaper)
-        show(WallpaperSelection.Solid(wallpaper))
-    }
-
-    /** Shows [selection] instead of the selected Wallpaper, without selecting it; null shows the selected one again. */
-    fun previewWallpaper(selection: WallpaperSelection?) {
-        previewedWallpaper = selection
-    }
-
-    /** Reads the last imported image into [importedImage], if it is not known yet. */
-    fun loadImportedImage() {
-        if (importedImage != null || imageLoadJob?.isActive == true) {
-            return
-        }
-        imageLoadJob = scope.launch {
-            val image = withContext(ioDispatcher) { dependencies.wallpaperStore.image }
-            // An import that completed meanwhile is newer.
-            if (importedImage == null) {
-                importedImage = image
-            }
-        }
-    }
-
-    fun selectImportedImage() {
-        if (importedImage == null) {
-            return
-        }
-        wallpaperLoadJob?.cancel()
-        importJob?.cancel()
-        // The known image is cached in the store: selecting it decodes nothing.
-        show(dependencies.wallpaperStore.selectImage() ?: return)
-    }
-
-    fun chooseWallpaperImage(openPicker: () -> Unit) {
-        try {
-            openPicker()
-        } catch (exception: Exception) {
-            show(LauncherMessage.WallpaperImportFailure)
-        }
-    }
-
     /** Starts the TV's system settings with [start], or shows a message when no activity handles them. */
     fun openTvSettings(start: () -> Unit) {
         try {
@@ -212,24 +127,8 @@ class LauncherState(
         }
     }
 
-    fun importWallpaperImage(uri: Uri, width: Int, height: Int) {
-        importJob?.cancel()
-        importJob = scope.launch {
-            try {
-                val image = withContext(ioDispatcher) {
-                    dependencies.wallpaperStore.importImage(uri = uri, width = width, height = height)
-                } ?: return@launch
-                wallpaperLoadJob?.cancel()
-                show(image)
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                show(LauncherMessage.WallpaperImportFailure)
-            }
-        }
-    }
-
-    private fun show(message: LauncherMessage) {
+    /** Shows [message] for a few seconds. */
+    fun show(message: LauncherMessage) {
         if (message == this.message) {
             return
         }

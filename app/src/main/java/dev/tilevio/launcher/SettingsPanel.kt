@@ -61,6 +61,7 @@ internal enum class SettingsLevel(val titleRes: Int) {
 @Composable
 internal fun SettingsPanel(
     state: LauncherState,
+    wallpaper: WallpaperState,
     level: SettingsLevel,
     returnedFrom: SettingsLevel?,
     onOpenLevel: (SettingsLevel) -> Unit,
@@ -70,7 +71,7 @@ internal fun SettingsPanel(
     onActivateDefaultHome: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val surface = panelSurface(state.displayedWallpaper)
+    val surface = panelSurface(wallpaper.displayed)
     Column(
         modifier = modifier
             .fillMaxWidth(1f / 3)
@@ -93,6 +94,7 @@ internal fun SettingsPanel(
         when (level) {
             SettingsLevel.Main -> MainSettings(
                 state = state,
+                wallpaper = wallpaper,
                 returnedFrom = returnedFrom,
                 onOpenLevel = onOpenLevel,
                 onOpenTvSettings = onOpenTvSettings,
@@ -100,7 +102,7 @@ internal fun SettingsPanel(
                 onActivateDefaultHome = onActivateDefaultHome,
             )
             SettingsLevel.Wallpaper -> WallpaperSettings(
-                state = state,
+                wallpaper = wallpaper,
                 onPickWallpaperImage = onPickWallpaperImage,
             )
             SettingsLevel.Apps -> AppsSettings(state, surface)
@@ -116,6 +118,7 @@ internal fun panelSurface(wallpaper: WallpaperSelection?): Color =
 @Composable
 private fun ColumnScope.MainSettings(
     state: LauncherState,
+    wallpaper: WallpaperState,
     returnedFrom: SettingsLevel?,
     onOpenLevel: (SettingsLevel) -> Unit,
     onOpenTvSettings: () -> Unit,
@@ -141,7 +144,7 @@ private fun ColumnScope.MainSettings(
             focusRequester = wallpaperFocusRequester,
         ) {
             SettingsSummary(stringResource(R.string.wallpaper)) {
-                state.wallpaper?.let { selection ->
+                wallpaper.selected?.let { selection ->
                     WallpaperPreview(selection, shape = CircleShape, modifier = Modifier.size(14.dp))
                     RowValue(stringResource(selection.labelRes))
                 }
@@ -191,43 +194,38 @@ private fun ColumnScope.MainSettings(
  */
 @Composable
 private fun ColumnScope.WallpaperSettings(
-    state: LauncherState,
+    wallpaper: WallpaperState,
     onPickWallpaperImage: () -> Unit,
 ) {
-    DisposableEffect(state) {
-        state.loadImportedImage()
-        onDispose { state.previewWallpaper(null) }
+    DisposableEffect(wallpaper) {
+        wallpaper.loadImportedImage()
+        onDispose { wallpaper.preview(null) }
     }
-    val image = state.importedImage
-    val selection = state.wallpaper
+    val image = wallpaper.importedImage
+    val selection = wallpaper.selected
     // Until a stored image is known, nothing is selected: the import action takes the focus.
-    val focusedChoice: WallpaperSelection? = selection?.takeIf { it !is WallpaperSelection.Image || image != null }
+    val focusedOption: WallpaperSelection? = selection?.takeIf { it !is WallpaperSelection.Image || image != null }
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(focusedChoice) {
+    LaunchedEffect(focusedOption) {
         withFrameNanos { }
         focusRequester.requestFocus()
     }
     SettingsList(modifier = Modifier.weight(1f)) {
-        val choices = Wallpaper.entries.map(WallpaperSelection::Solid) + listOfNotNull(image)
-        choices.forEach { choice ->
-            val isSelected = choice == selection
+        val options = Wallpaper.entries.map(WallpaperSelection::Solid) + listOfNotNull(image)
+        options.forEach { option ->
+            val isSelected = option == selection
             SettingsRow(
-                onClick = {
-                    when (choice) {
-                        is WallpaperSelection.Solid -> state.selectWallpaper(choice.wallpaper)
-                        is WallpaperSelection.Image -> state.selectImportedImage()
-                    }
-                },
-                focusRequester = focusRequester.takeIf { choice == focusedChoice },
-                onFocusChange = { focused -> if (focused) state.previewWallpaper(choice) },
+                onClick = { wallpaper.select(option.choice) },
+                focusRequester = focusRequester.takeIf { option == focusedOption },
+                onFocusChange = { focused -> if (focused) wallpaper.preview(option.choice) },
                 selected = isSelected,
             ) {
                 WallpaperPreview(
-                    choice,
+                    option,
                     shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.size(width = 48.dp, height = 27.dp),
                 )
-                RowLabel(stringResource(choice.labelRes))
+                RowLabel(stringResource(option.labelRes))
                 RadioMark(isSelected)
             }
         }
@@ -239,9 +237,9 @@ private fun ColumnScope.WallpaperSettings(
                 .background(RemoteTokens.SettingsDivider),
         )
         SettingsRow(
-            onClick = { state.chooseWallpaperImage(onPickWallpaperImage) },
-            focusRequester = focusRequester.takeIf { focusedChoice == null },
-            onFocusChange = { focused -> if (focused) state.previewWallpaper(null) },
+            onClick = { wallpaper.chooseImage(onPickWallpaperImage) },
+            focusRequester = focusRequester.takeIf { focusedOption == null },
+            onFocusChange = { focused -> if (focused) wallpaper.preview(null) },
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_photo),

@@ -4,27 +4,15 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Color
-import android.net.Uri
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import java.time.Duration
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -42,15 +30,11 @@ class LauncherStateTest {
     private val launcherOrderStore = FakeLauncherOrderStore()
     private val packageChangeEvents = FakePackageChangeEvents()
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val wallpaperStore = SharedPreferencesWallpaperStore(context)
     private val scope = CoroutineScope(Job() + Dispatchers.Main.immediate)
-
-    private val backgroundDispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
     @After
     fun tearDown() {
         scope.cancel()
-        backgroundDispatcher.close()
     }
 
     @Test
@@ -328,325 +312,19 @@ class LauncherStateTest {
         state.launch(state.apps.single())
         idleMainLooper(3_000)
 
-        state.chooseWallpaperImage { throw ActivityNotFoundException() }
+        state.openTvSettings { throw ActivityNotFoundException() }
         idleMainLooper(3_000)
 
-        assertEquals(LauncherMessage.WallpaperImportFailure, state.message)
+        assertEquals(LauncherMessage.TvSettingsFailure, state.message)
         idleMainLooper(1_000)
         assertEquals(null, state.message)
-    }
-
-    @Test
-    fun solidWallpaperIsShownBeforeAnyBackgroundRead() {
-        SharedPreferencesWallpaperStore(context).select(Wallpaper.ForestGreen)
-
-        val state = launcherState(
-            wallpaperStore = SharedPreferencesWallpaperStore(context),
-            ioDispatcher = NeverRunningDispatcher,
-        )
-
-        assertEquals(WallpaperSelection.Solid(Wallpaper.ForestGreen), state.wallpaper)
-    }
-
-    @Test
-    fun imageDecodedDuringThisProcessIsShownBeforeAnyBackgroundRead() {
-        val imported = storeImage(Color.RED)
-
-        val state = launcherState(ioDispatcher = NeverRunningDispatcher)
-
-        assertSame(imported.bitmap, (state.wallpaper as WallpaperSelection.Image).bitmap)
-    }
-
-    @Test
-    fun storedImageIsDecodedOffTheMainThread() {
-        storeImage(Color.RED)
-        val restoredStore = SharedPreferencesWallpaperStore(context)
-        val readThreads = CopyOnWriteArrayList<Thread>()
-        val state = launcherState(
-            wallpaperStore = object : WallpaperStore by restoredStore {
-                override val selection: WallpaperSelection
-                    get() = restoredStore.selection.also { readThreads += Thread.currentThread() }
-            },
-            ioDispatcher = backgroundDispatcher,
-        )
-
-        assertEquals(null, state.wallpaper)
-
-        waitUntil { state.wallpaper != null }
-
-        assertColorNear(Color.RED, (state.wallpaper as WallpaperSelection.Image).bitmap.getPixel(0, 0))
-        assertNotEquals(Looper.getMainLooper().thread, readThreads.single())
-    }
-
-    @Test
-    fun selectingAWallpaperAppliesAndStoresIt() {
-        val state = launcherState()
-
-        state.selectWallpaper(Wallpaper.InkBlue)
-
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.wallpaper)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), SharedPreferencesWallpaperStore(context).selection)
-    }
-
-    @Test
-    fun previewedWallpaperIsDisplayedWithoutBeingSelected() {
-        val state = launcherState()
-
-        state.previewWallpaper(WallpaperSelection.Solid(Wallpaper.InkBlue))
-
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.displayedWallpaper)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.Charcoal), state.wallpaper)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.Charcoal), SharedPreferencesWallpaperStore(context).selection)
-
-        state.previewWallpaper(null)
-
-        assertEquals(WallpaperSelection.Solid(Wallpaper.Charcoal), state.displayedWallpaper)
-    }
-
-    @Test
-    fun importedImageCanBeSelectedAgainAfterASolidWallpaper() {
-        storeImage(Color.RED)
-        val state = launcherState(wallpaperStore = SharedPreferencesWallpaperStore(context))
-        state.selectWallpaper(Wallpaper.ForestGreen)
-
-        state.loadImportedImage()
-        val image = checkNotNull(state.importedImage)
-        assertColorNear(Color.RED, image.bitmap.getPixel(0, 0))
-        state.selectImportedImage()
-
-        assertSame(image, state.wallpaper)
-        assertSame(image, state.displayedWallpaper)
-        val stored = SharedPreferencesWallpaperStore(context).selection as WallpaperSelection.Image
-        assertColorNear(Color.RED, stored.bitmap.getPixel(0, 0))
-    }
-
-    @Test
-    fun importingAnImageMakesItTheImportedImage() {
-        val state = launcherState()
-        val document = registerTestImage(context, "content://example/wallpaper", solidImage(4, 4, Color.RED))
-
-        state.importWallpaperImage(document.uri, width = 1920, height = 1080)
-
-        assertSame(state.wallpaper, state.importedImage)
-    }
-
-    @Test
-    fun importingAnImageAppliesItBoundedToTheRequestedSize() {
-        val image = solidImage(3840, 2160, Color.RED)
-        val document = registerTestImage(context, "content://example/wallpaper", image)
-        val state = launcherState()
-
-        state.importWallpaperImage(document.uri, width = 1920, height = 1080)
-
-        val wallpaper = state.wallpaper as WallpaperSelection.Image
-        assertEquals(1920, wallpaper.bitmap.width)
-        assertEquals(1080, wallpaper.bitmap.height)
-        assertEquals(Color.RED, wallpaper.bitmap.getPixel(960, 540))
-        assertEquals(null, state.message)
-    }
-
-    @Test
-    fun solidWallpaperSelectedDuringAnImageImportStaysApplied() {
-        val document = registerTestImage(context, "content://example/wallpaper", solidImage(4, 4, Color.RED))
-        val state = launcherState()
-        document.onOpen = { state.selectWallpaper(Wallpaper.InkBlue) }
-
-        state.importWallpaperImage(document.uri, width = 1920, height = 1080)
-
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.wallpaper)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), SharedPreferencesWallpaperStore(context).selection)
-    }
-
-    @Test
-    fun solidWallpaperSelectedBeforeAStoredImageIsAppliedStaysApplied() {
-        val imageStored = CountDownLatch(1)
-        val applyImage = CountDownLatch(1)
-        val document = registerTestImage(context, "content://example/wallpaper", solidImage(4, 4, Color.RED))
-        val state = launcherState(
-            wallpaperStore = object : WallpaperStore by wallpaperStore {
-                override fun importImage(uri: Uri, width: Int, height: Int) =
-                    wallpaperStore.importImage(uri, width, height).also {
-                        imageStored.countDown()
-                        check(applyImage.await(5, TimeUnit.SECONDS))
-                    }
-            },
-            ioDispatcher = backgroundDispatcher,
-        )
-
-        state.importWallpaperImage(document.uri, width = 1920, height = 1080)
-        check(imageStored.await(5, TimeUnit.SECONDS))
-        state.selectWallpaper(Wallpaper.InkBlue)
-        applyImage.countDown()
-        (backgroundDispatcher.executor as ExecutorService).submit {}.get(5, TimeUnit.SECONDS)
-        shadowOf(Looper.getMainLooper()).idle()
-
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.wallpaper)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), SharedPreferencesWallpaperStore(context).selection)
-    }
-
-    @Test
-    fun imageImportCompletingAfterTheActivityIsRecreatedIsShown() {
-        val imports = importBlockedInStore()
-        val previousScope = CoroutineScope(Job() + Dispatchers.Main.immediate)
-        val previousState = launcherState(
-            ioDispatcher = backgroundDispatcher,
-            scope = previousScope,
-        )
-        previousState.importWallpaperImage(imports.document.uri, width = 1920, height = 1080)
-        check(imports.started.await(5, TimeUnit.SECONDS))
-        previousScope.cancel()
-        val state = launcherState()
-
-        imports.finish()
-
-        assertColorNear(Color.RED, (state.wallpaper as WallpaperSelection.Image).bitmap.getPixel(0, 0))
-    }
-
-    @Test
-    fun solidWallpaperSelectedAfterTheActivityIsRecreatedWinsOverTheEarlierImport() {
-        val imports = importBlockedInStore()
-        val previousScope = CoroutineScope(Job() + Dispatchers.Main.immediate)
-        val previousState = launcherState(
-            ioDispatcher = backgroundDispatcher,
-            scope = previousScope,
-        )
-        previousState.importWallpaperImage(imports.document.uri, width = 1920, height = 1080)
-        check(imports.started.await(5, TimeUnit.SECONDS))
-        previousScope.cancel()
-        val state = launcherState()
-        state.selectWallpaper(Wallpaper.InkBlue)
-
-        imports.finish()
-
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.wallpaper)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), SharedPreferencesWallpaperStore(context).selection)
-    }
-
-    @Test
-    fun changeOfTheStoreSupersedesTheStoredImageStillBeingDecoded() {
-        storeImage(Color.RED)
-        val restoredStore = SharedPreferencesWallpaperStore(context)
-        val decoded = CountDownLatch(1)
-        val showDecoded = CountDownLatch(1)
-        val state = launcherState(
-            wallpaperStore = object : WallpaperStore by restoredStore {
-                override val selection: WallpaperSelection
-                    get() = restoredStore.selection.also {
-                        decoded.countDown()
-                        check(showDecoded.await(5, TimeUnit.SECONDS))
-                    }
-            },
-            ioDispatcher = backgroundDispatcher,
-        )
-        check(decoded.await(5, TimeUnit.SECONDS))
-
-        restoredStore.select(Wallpaper.InkBlue)
-        showDecoded.countDown()
-        (backgroundDispatcher.executor as ExecutorService).submit {}.get(5, TimeUnit.SECONDS)
-        shadowOf(Looper.getMainLooper()).idle()
-
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.wallpaper)
-    }
-
-    @Test
-    fun stateStopsWatchingTheStoreWhenItsScopeEnds() {
-        val watchers = CopyOnWriteArrayList<() -> Unit>()
-        val watchedStore = object : WallpaperStore by wallpaperStore {
-            override fun watchSelection(onChange: () -> Unit): () -> Unit {
-                val unwatch = wallpaperStore.watchSelection(onChange)
-                watchers += onChange
-                return { watchers -= onChange; unwatch() }
-            }
-        }
-        val stateScope = CoroutineScope(Job() + Dispatchers.Main.immediate)
-        launcherState(wallpaperStore = watchedStore, scope = stateScope)
-        assertEquals(1, watchers.size)
-
-        stateScope.cancel()
-
-        assertEquals(0, watchers.size)
-    }
-
-    @Test
-    fun failedImageImportShowsAMessageAndKeepsThePreviousWallpaper() {
-        wallpaperStore.select(Wallpaper.InkBlue)
-        val document = registerInvalidImage(context, "content://example/invalid")
-        val state = launcherState()
-
-        state.importWallpaperImage(document.uri, width = 1920, height = 1080)
-
-        assertEquals(LauncherMessage.WallpaperImportFailure, state.message)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.wallpaper)
-    }
-
-    @Test
-    fun unavailableImagePickerShowsTheImportFailureMessage() {
-        val state = launcherState()
-
-        state.chooseWallpaperImage { throw ActivityNotFoundException() }
-
-        assertEquals(LauncherMessage.WallpaperImportFailure, state.message)
-    }
-
-    @Test
-    fun availableImagePickerIsOpenedWithoutMessage() {
-        val state = launcherState()
-        var pickerOpenings = 0
-
-        state.chooseWallpaperImage { pickerOpenings++ }
-
-        assertEquals(1, pickerOpenings)
-        assertEquals(null, state.message)
-    }
-
-    private fun storeImage(color: Int): WallpaperSelection.Image {
-        val document = registerTestImage(context, "content://example/stored", solidImage(4, 4, color))
-        return checkNotNull(wallpaperStore.importImage(document.uri, width = 1920, height = 1080))
-    }
-
-    /** An import that stays in the store, once under way, until [BlockedImport.finish]. */
-    private fun importBlockedInStore(): BlockedImport {
-        val started = CountDownLatch(1)
-        val release = CountDownLatch(1)
-        val document = registerTestImage(context, "content://example/wallpaper", solidImage(4, 4, Color.RED))
-        document.onOpen = {
-            started.countDown()
-            check(release.await(5, TimeUnit.SECONDS))
-        }
-        return BlockedImport(document, started, release)
-    }
-
-    private inner class BlockedImport(
-        val document: TestDocument,
-        val started: CountDownLatch,
-        private val release: CountDownLatch,
-    ) {
-        /** Lets the import complete in the store, then runs what it posted to the main thread. */
-        fun finish() {
-            release.countDown()
-            (backgroundDispatcher.executor as ExecutorService).submit {}.get(5, TimeUnit.SECONDS)
-            shadowOf(Looper.getMainLooper()).idle()
-        }
     }
 
     private fun idleMainLooper(milliseconds: Long) {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(milliseconds))
     }
 
-    private fun waitUntil(condition: () -> Boolean) {
-        val deadline = System.nanoTime() + 5_000_000_000
-        while (!condition()) {
-            check(System.nanoTime() < deadline) { "Condition not met" }
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-        }
-    }
-
-    private fun launcherState(
-        wallpaperStore: WallpaperStore = this.wallpaperStore,
-        ioDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
-        scope: CoroutineScope = this.scope,
-    ) = LauncherState(
+    private fun launcherState() = LauncherState(
         dependencies = LauncherDependencies(
             launchableApps = launchableApps,
             appLauncher = appLauncher,
@@ -654,8 +332,8 @@ class LauncherStateTest {
             launcherOrderStore = launcherOrderStore,
             packageChangeEvents = packageChangeEvents,
             defaultHome = DefaultHome(FakeDefaultHomeAdapter()),
-            wallpaperStore = wallpaperStore,
-            ioDispatcher = ioDispatcher,
+            wallpaperStore = SharedPreferencesWallpaperStore(context),
+            ioDispatcher = Dispatchers.Unconfined,
         ),
         scope = scope,
     ).also { state -> state.watchCatalog() }
@@ -667,10 +345,5 @@ class LauncherStateTest {
             label = label,
             icon = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888),
         )
-    }
-
-    /** Never runs background work, so that a test sees only what is known on the first frame. */
-    private object NeverRunningDispatcher : CoroutineDispatcher() {
-        override fun dispatch(context: CoroutineContext, block: Runnable) = Unit
     }
 }
