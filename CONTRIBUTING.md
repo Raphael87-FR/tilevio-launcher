@@ -32,7 +32,7 @@ Requirements: JDK 17 or later and the Android SDK (compile SDK 36).
 ## Checks before proposing a change
 
 ```bash
-./gradlew test assembleDebug
+./gradlew test assembleDebug assembleRelease
 ```
 
 These are the same checks as the CI ([ci.yml](.github/workflows/ci.yml)).

@@ -30,3 +30,7 @@ jobs:
 
       - name: Build debug APK
         run: ./gradlew assembleDebug
+
+      # Without key.properties the APK is unsigned; this checks the R8 build.
+      - name: Build unsigned release APK
+        run: ./gradlew assembleRelease
