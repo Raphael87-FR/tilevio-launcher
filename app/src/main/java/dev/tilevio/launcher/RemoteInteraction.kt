@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
@@ -124,6 +125,12 @@ internal fun Modifier.remoteInteractive(
                 disabled()
             }
         }
+}
+
+/** Focuses the element of [focusRequester], if any, once the current composition is on screen and can take the focus. */
+internal suspend fun requestFocusNextFrame(focusRequester: () -> FocusRequester?) {
+    withFrameNanos { }
+    focusRequester()?.requestFocus()
 }
 
 /** White outline with an inner contrast edge, drawn over the content. */

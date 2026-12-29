@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -135,8 +134,7 @@ private fun ColumnScope.MainSettings(
             !isDefaultHome -> activationFocusRequester
             else -> wallpaperFocusRequester
         }
-        withFrameNanos { }
-        focusRequester.requestFocus()
+        requestFocusNextFrame { focusRequester }
     }
     SettingsList(modifier = Modifier.weight(1f)) {
         SettingsRow(
@@ -207,8 +205,7 @@ private fun ColumnScope.WallpaperSettings(
     val focusedOption: WallpaperSelection? = selection?.takeIf { it !is WallpaperSelection.Image || image != null }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(focusedOption) {
-        withFrameNanos { }
-        focusRequester.requestFocus()
+        requestFocusNextFrame { focusRequester }
     }
     SettingsList(modifier = Modifier.weight(1f)) {
         val options = Wallpaper.entries.map(WallpaperSelection::Solid) + listOfNotNull(image)
@@ -397,8 +394,7 @@ private fun AppsSettings(state: LauncherState, surface: Color) {
     val hasApps = state.apps.isNotEmpty()
     LaunchedEffect(hasApps) {
         if (hasApps) {
-            withFrameNanos { }
-            firstAppFocusRequester.requestFocus()
+            requestFocusNextFrame { firstAppFocusRequester }
         }
     }
     LazyColumn(

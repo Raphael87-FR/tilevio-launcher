@@ -1296,6 +1296,30 @@ class LauncherUiTest {
     }
 
     @Test
+    @Config(qualifiers = "+en")
+    fun hidingATileRightAfterMovingItFocusesTheTileNearestToItsNewPlace() {
+        testApplication.launchableApps.apps = (1..15).map { number -> "%02d".format(number) }
+            .map { number -> app("App $number", "app$number") }
+        launchLauncher()
+        startMoveFromTheTileMenu()
+        composeRule.onRoot().performKeyInput {
+            pressKey(Key.DirectionDown)
+            pressKey(Key.DirectionDown)
+            pressKey(Key.DirectionCenter)
+        }
+        composeRule.onNodeWithContentDescription("App 01").assertIsFocused()
+
+        longPressOk()
+        composeRule.onRoot().performKeyInput {
+            pressKey(Key.DirectionDown)
+            pressKey(Key.DirectionCenter)
+        }
+
+        composeRule.onNodeWithContentDescription("App 01").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("App 12").assertIsFocused()
+    }
+
+    @Test
     @Config(qualifiers = "+fr")
     fun frenchLocaleLocalizesTheTileMenu() {
         testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
