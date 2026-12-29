@@ -1,6 +1,5 @@
 package dev.tilevio.launcher
 
-import android.content.ActivityNotFoundException
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -151,15 +150,9 @@ internal class LauncherState(
         }
     }
 
-    /** Starts the TV's system settings with [start], or shows a message when no activity handles them. */
-    fun openTvSettings(start: () -> Unit) {
-        try {
-            start()
-        } catch (_: ActivityNotFoundException) {
-            show(LauncherMessage.TvSettingsFailure)
-        } catch (_: SecurityException) {
-            show(LauncherMessage.TvSettingsFailure)
-        }
+    /** Opens an activity outside Tilevio with [start], or shows [refusal] when Android refuses. */
+    fun open(refusal: LauncherMessage, start: () -> Unit) {
+        if (!openExternally(start)) show(refusal)
     }
 
     /** Shows [message] for a few seconds. */
@@ -197,5 +190,7 @@ sealed interface LauncherMessage {
     data class LaunchFailure(val appLabel: String) : LauncherMessage
     data class AppHidden(val appLabel: String) : LauncherMessage
     data object WallpaperImportFailure : LauncherMessage
+    data object ImagePickerFailure : LauncherMessage
     data object TvSettingsFailure : LauncherMessage
+    data object DefaultHomeFailure : LauncherMessage
 }

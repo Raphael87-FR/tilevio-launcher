@@ -746,6 +746,81 @@ class LauncherUiTest {
     }
 
     @Test
+    fun firstLaunchShowsAMessageWhenNoActivityCanSetTheDefaultHome() {
+        for (isRoleAvailable in listOf(true, false)) {
+            testApplication.reset()
+            testApplication.defaultHomeAdapter.isHeld = false
+            testApplication.defaultHomeAdapter.isAvailable = isRoleAvailable
+            shadowOf(testApplication).checkActivities(true)
+
+            launchLauncher()
+
+            composeRule.onNodeWithText("Couldn't open the default home settings.").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun settingsShowsAMessageWhenNoActivityCanSetTheDefaultHome() {
+        testApplication.defaultHomeAdapter.isHeld = false
+        testApplication.defaultHomeAdapter.isAvailable = false
+        testApplication.defaultHomeAdapter.hasHandledInitialRequest = true
+        launchLauncher()
+        openSettings()
+        shadowOf(testApplication).checkActivities(true)
+
+        activateDefaultHome()
+
+        composeRule.onNodeWithText("Couldn't open the default home settings.").assertIsDisplayed()
+        composeRule.onNodeWithText("Set Tilevio as default home").assertIsFocused()
+    }
+
+    @Test
+    fun imagePickerShowsAMessageWhenNoActivityHandlesIt() {
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        shadowOf(testApplication).checkActivities(true)
+
+        composeRule.onNodeWithText("Import an image…").requestFocus()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+
+        composeRule.onNodeWithText("Couldn't open the image picker.").assertIsDisplayed()
+    }
+
+    @Test
+    fun appShowsAMessageWhenNoActivityHandlesIt() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
+        testApplication.useAndroidAppLauncher = true
+        launchLauncher()
+        shadowOf(testApplication).checkActivities(true)
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+
+        composeRule.onNodeWithText("Couldn't open Alpha. The app list was refreshed.").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "+fr")
+    fun frenchLocaleLocalizesTheRefusals() {
+        testApplication.defaultHomeAdapter.isHeld = false
+        testApplication.defaultHomeAdapter.isAvailable = false
+        shadowOf(testApplication).checkActivities(true)
+        launchLauncher()
+        composeRule.onNodeWithText("Impossible d’ouvrir les paramètres de l’écran d’accueil par défaut.").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Paramètres").requestFocus()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.onNodeWithText("Paramètres de la TV").requestFocus()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.onNodeWithText("Impossible d’ouvrir les paramètres de la TV.").assertIsDisplayed()
+
+        openWallpaperLevel("Fond d’écran")
+        composeRule.onNodeWithText("Importer une image…").requestFocus()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.onNodeWithText("Impossible d’ouvrir le sélecteur d’images.").assertIsDisplayed()
+    }
+
+    @Test
     fun tvSettingsRowStartsTheSystemSettings() {
         launchLauncher()
         openSettings()

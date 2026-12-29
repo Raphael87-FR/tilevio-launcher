@@ -96,15 +96,6 @@ class WallpaperState(
         }
     }
 
-    /** Opens the image picker with [openPicker], or reports an import failure when it cannot open. */
-    fun chooseImage(openPicker: () -> Unit) {
-        try {
-            openPicker()
-        } catch (exception: Exception) {
-            onImportFailure()
-        }
-    }
-
     /** Imports and selects the image at [uri], bounded to a [width] x [height] screen, unless a later choice is made. */
     fun importImage(uri: Uri, width: Int, height: Int) {
         importJob?.cancel()

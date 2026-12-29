@@ -221,7 +221,7 @@ private fun ColumnScope.WallpaperSettings(
                 .background(RemoteTokens.SettingsDivider),
         )
         SettingsRow(
-            onClick = { wallpaper.chooseImage(onPickWallpaperImage) },
+            onClick = onPickWallpaperImage,
             focusRequester = focusRequester.takeIf { focusedOption == null },
             onFocusChange = { focused -> if (focused) wallpaper.preview(null) },
         ) {

@@ -464,12 +464,29 @@ class LauncherStateTest {
         state.launch(state.apps.single())
         idleMainLooper(3_000)
 
-        state.openTvSettings { throw ActivityNotFoundException() }
+        state.open(LauncherMessage.TvSettingsFailure) { throw ActivityNotFoundException() }
         idleMainLooper(3_000)
 
         assertEquals(LauncherMessage.TvSettingsFailure, state.message)
         idleMainLooper(1_000)
         assertEquals(null, state.message)
+    }
+
+    @Test
+    fun openingAnExternalActivityShowsTheRefusalOnlyWhenAndroidRefuses() {
+        val state = launcherState()
+        var openings = 0
+
+        state.open(LauncherMessage.ImagePickerFailure) { openings++ }
+
+        assertEquals(1, openings)
+        assertEquals(null, state.message)
+
+        state.open(LauncherMessage.ImagePickerFailure) { throw ActivityNotFoundException() }
+        assertEquals(LauncherMessage.ImagePickerFailure, state.message)
+
+        state.open(LauncherMessage.DefaultHomeFailure) { throw SecurityException() }
+        assertEquals(LauncherMessage.DefaultHomeFailure, state.message)
     }
 
     /** Opens the Tile Menu of [app] and chooses Move. */

@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -65,10 +66,11 @@ class DefaultHome(private val adapter: DefaultHomeAdapter) {
 
 /**
  * Connects [defaultHome] to the host: it is refreshed whenever the Launcher resumes, the first-launch activation is
- * started once, and the returned function starts an activation on demand.
+ * started once, and the returned function starts an activation on demand. [open] runs each start and handles its refusal.
  */
 @Composable
-fun rememberDefaultHomeActivator(defaultHome: DefaultHome): () -> Unit {
+fun rememberDefaultHomeActivator(defaultHome: DefaultHome, open: (start: () -> Unit) -> Unit): () -> Unit {
+    val currentOpen by rememberUpdatedState(open)
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -76,9 +78,11 @@ fun rememberDefaultHomeActivator(defaultHome: DefaultHome): () -> Unit {
     }
     val activate = remember(defaultHome, context, request) {
         fun(activation: DefaultHomeActivation) {
-            when (activation) {
-                is DefaultHomeActivation.Request -> request.launch(activation.intent)
-                is DefaultHomeActivation.HomeSettings -> context.startActivity(activation.intent)
+            currentOpen {
+                when (activation) {
+                    is DefaultHomeActivation.Request -> request.launch(activation.intent)
+                    is DefaultHomeActivation.HomeSettings -> context.startActivity(activation.intent)
+                }
             }
         }
     }

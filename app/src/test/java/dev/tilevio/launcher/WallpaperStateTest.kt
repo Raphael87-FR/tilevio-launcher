@@ -1,6 +1,5 @@
 package dev.tilevio.launcher
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.graphics.Color
 import android.net.Uri
@@ -286,26 +285,6 @@ class WallpaperStateTest {
 
         assertEquals(1, importFailures)
         assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.selected)
-    }
-
-    @Test
-    fun unavailableImagePickerIsReportedAsAnImportFailure() {
-        val state = wallpaperState()
-
-        state.chooseImage { throw ActivityNotFoundException() }
-
-        assertEquals(1, importFailures)
-    }
-
-    @Test
-    fun availableImagePickerIsOpenedWithoutFailure() {
-        val state = wallpaperState()
-        var pickerOpenings = 0
-
-        state.chooseImage { pickerOpenings++ }
-
-        assertEquals(1, pickerOpenings)
-        assertEquals(0, importFailures)
     }
 
     @Test

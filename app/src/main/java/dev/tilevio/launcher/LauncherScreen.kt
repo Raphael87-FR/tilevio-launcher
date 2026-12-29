@@ -82,7 +82,9 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     var pickedWallpaperImage by remember { mutableStateOf<Uri?>(null) }
 
     val defaultHome = dependencies.defaultHome
-    val activateDefaultHome = rememberDefaultHomeActivator(defaultHome)
+    val activateDefaultHome = rememberDefaultHomeActivator(defaultHome) { start ->
+        state.open(LauncherMessage.DefaultHomeFailure, start)
+    }
     val pickWallpaperImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         pickedWallpaperImage = uri
     }
@@ -238,8 +240,14 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 state = state,
                 wallpaper = wallpaper,
                 level = mode.level,
-                onPickWallpaperImage = { pickWallpaperImage.launch(wallpaperImageTypes) },
-                onOpenTvSettings = { state.openTvSettings { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } },
+                onPickWallpaperImage = {
+                    state.open(LauncherMessage.ImagePickerFailure) { pickWallpaperImage.launch(wallpaperImageTypes) }
+                },
+                onOpenTvSettings = {
+                    state.open(LauncherMessage.TvSettingsFailure) {
+                        context.startActivity(Intent(Settings.ACTION_SETTINGS))
+                    }
+                },
                 isDefaultHome = defaultHome.isActive,
                 onActivateDefaultHome = activateDefaultHome,
                 modifier = Modifier.align(Alignment.CenterEnd),
@@ -271,7 +279,9 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                         is LauncherMessage.LaunchFailure -> stringResource(R.string.launch_failure, message.appLabel)
                         is LauncherMessage.AppHidden -> stringResource(R.string.app_hidden, message.appLabel)
                         LauncherMessage.WallpaperImportFailure -> stringResource(R.string.wallpaper_import_failure)
+                        LauncherMessage.ImagePickerFailure -> stringResource(R.string.image_picker_failure)
                         LauncherMessage.TvSettingsFailure -> stringResource(R.string.tv_settings_failure)
+                        LauncherMessage.DefaultHomeFailure -> stringResource(R.string.default_home_failure)
                     },
                 )
             }
