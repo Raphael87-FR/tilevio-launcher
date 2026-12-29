@@ -88,6 +88,16 @@ class FocusMemoryTest {
     }
 
     @Test
+    fun anAppWhoseUpdateChangesItsActivityGetsTheFocusBack() {
+        memory.onTileFocused(bravo, apps)
+        val updatedBravo = bravo.copy(componentName = ComponentName("example.bravo", "example.bravo.NewActivity"))
+        val updated = listOf(alpha, updatedBravo, charlie, delta)
+        memory.onLauncherOrder(updated)
+
+        assertEquals(updatedBravo, memory.target(updated))
+    }
+
+    @Test
     fun theGearGetsTheFocusUntilATileGainsIt() {
         memory.onTileFocused(bravo, apps)
         memory.preferGear()

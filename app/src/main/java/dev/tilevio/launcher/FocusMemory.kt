@@ -5,20 +5,20 @@ package dev.tilevio.launcher
  * Orders given to it include the Hidden Apps, so that a Hidden App still has a place among the Tiles.
  */
 internal class FocusMemory {
-    private var lastFocusedKey: String? = null
-    /** The latest Launcher order that has the last focused App, which may be uninstalled since. */
+    private var lastFocusedPackageName: String? = null
+    /** The package names of the latest Launcher order that has the last focused App, which may be uninstalled since. */
     private var order: List<String> = emptyList()
     private var prefersGear = false
 
     fun onTileFocused(app: App, apps: List<App>) {
-        lastFocusedKey = app.key
-        order = apps.map(App::key)
+        lastFocusedPackageName = app.packageName
+        order = apps.map { it.packageName }
         prefersGear = false
     }
 
     fun onLauncherOrder(apps: List<App>) {
-        val keys = apps.map(App::key)
-        if (lastFocusedKey in keys) order = keys
+        val packageNames = apps.map { it.packageName }
+        if (lastFocusedPackageName in packageNames) order = packageNames
     }
 
     /** Sends the focus to the settings gear until a Tile gains it. */
@@ -34,11 +34,15 @@ internal class FocusMemory {
      * that precedes it. The first App when no Tile had the focus yet.
      */
     fun nearestTile(visibleApps: List<App>): App? {
-        val byKey = visibleApps.associateBy(App::key)
-        val place = order.indexOf(lastFocusedKey)
+        val byPackageName = visibleApps.associateBy { it.packageName }
+        val place = order.indexOf(lastFocusedPackageName)
         if (place < 0) return visibleApps.firstOrNull()
-        return order.drop(place).firstNotNullOfOrNull(byKey::get)
-            ?: order.take(place).asReversed().firstNotNullOfOrNull(byKey::get)
+        return order.drop(place).firstNotNullOfOrNull(byPackageName::get)
+            ?: order.take(place).asReversed().firstNotNullOfOrNull(byPackageName::get)
             ?: visibleApps.firstOrNull()
     }
 }
+
+/** Unlike its key, stays the same when an update changes the activity that opens the App. */
+private val App.packageName: String
+    get() = componentName.packageName

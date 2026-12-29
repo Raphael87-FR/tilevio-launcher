@@ -244,7 +244,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                                 app = app,
                                 focusRequester = focusRequesters.getOrPut(app.key) { FocusRequester() },
                                 upFocusRequester = settingsFocusRequester.takeIf { index == 0 },
-                                onFocused = { focusMemory.onTileFocused(app, state.apps) },
+                                onFocused = { focusMemory.onTileFocused(app, apps) },
                                 onOpen = { state.launch(app) },
                                 onOpenMenu = { anchor -> tileMenu = TileMenuRequest(app.key, anchor) },
                                 enabled = !isOverlayVisible,
