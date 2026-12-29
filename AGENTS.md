@@ -5,6 +5,11 @@
 - Keep unrelated code and formatting unchanged, and clean up code made unused by your changes.
 - For multi-step work, define verifiable success criteria and run the project's standard checks before declaring completion.
 
+## Language
+
+- Write code in English, including identifiers, comments, docstrings and tests. Keep localized content and language-specific test data in their own language.
+- Write issues in English, title and description included.
+
 ## Agent skills
 
 ### Issue tracker
