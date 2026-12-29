@@ -39,6 +39,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -1170,6 +1171,37 @@ class LauncherUiTest {
         composeRule.onNodeWithText(MOVE_HINT).assertDoesNotExist()
         assertEquals(listOf("Alpha", "Bravo"), visibleAppNames())
         assertEquals(emptyList<String>(), testApplication.launcherOrderStore.packageNames)
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun accessibilityClickOnTheGearDoesNotOpenSettingsDuringAMove() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        launchLauncher()
+        startMoveFromTheTileMenu()
+
+        val gear = composeRule.onNodeWithContentDescription("Settings").fetchSemanticsNode()
+        composeRule.runOnUiThread { gear.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertDoesNotExist()
+        composeRule.onNodeWithText(MOVE_HINT).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+    }
+
+    @Test
+    fun arrowsMoveTheTileWhenAccessibilityStartsTheMoveFromTheGear() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        launchLauncher()
+        openSettings()
+        pressBack()
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+
+        composeRule.onNodeWithContentDescription("Alpha").performSemanticsAction(SemanticsActions.OnLongClick)
+        composeRule.onNodeWithText("Move").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+
+        assertEquals(listOf("Bravo", "Alpha"), visibleAppNames())
     }
 
     @Test

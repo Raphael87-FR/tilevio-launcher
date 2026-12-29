@@ -47,23 +47,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal enum class SettingsLevel(val titleRes: Int) {
-    Main(R.string.settings),
-    Wallpaper(R.string.wallpaper),
-    Apps(R.string.apps),
-}
-
-/**
- * The Settings panel at [level]. [returnedFrom] is the deeper level that Back just left,
- * whose row on the main level takes the focus.
- */
+/** The Settings panel at [level]. On the main level, the row of the deeper level that Back just left takes the focus. */
 @Composable
 internal fun SettingsPanel(
     state: LauncherState,
     wallpaper: WallpaperState,
     level: SettingsLevel,
-    returnedFrom: SettingsLevel?,
-    onOpenLevel: (SettingsLevel) -> Unit,
     onPickWallpaperImage: () -> Unit,
     onOpenTvSettings: () -> Unit,
     isDefaultHome: Boolean,
@@ -78,7 +67,7 @@ internal fun SettingsPanel(
             .background(surface)
             .padding(top = 28.dp),
     ) {
-        if (level != SettingsLevel.Main) {
+        if (level is SettingsLevel.Deeper) {
             BasicText(
                 text = stringResource(R.string.settings),
                 modifier = Modifier.padding(horizontal = 32.dp),
@@ -91,20 +80,19 @@ internal fun SettingsPanel(
             style = TextStyle(color = Color.White, fontSize = 28.sp),
         )
         when (level) {
-            SettingsLevel.Main -> MainSettings(
+            is SettingsLevel.Main -> MainSettings(
                 state = state,
                 wallpaper = wallpaper,
-                returnedFrom = returnedFrom,
-                onOpenLevel = onOpenLevel,
+                returnedFrom = level.returnedFrom,
                 onOpenTvSettings = onOpenTvSettings,
                 isDefaultHome = isDefaultHome,
                 onActivateDefaultHome = onActivateDefaultHome,
             )
-            SettingsLevel.Wallpaper -> WallpaperSettings(
+            SettingsLevel.Deeper.Wallpaper -> WallpaperSettings(
                 wallpaper = wallpaper,
                 onPickWallpaperImage = onPickWallpaperImage,
             )
-            SettingsLevel.Apps -> AppsSettings(state, surface)
+            SettingsLevel.Deeper.Apps -> AppsSettings(state, surface)
         }
     }
 }
@@ -118,8 +106,7 @@ internal fun panelSurface(wallpaper: WallpaperSelection?): Color =
 private fun ColumnScope.MainSettings(
     state: LauncherState,
     wallpaper: WallpaperState,
-    returnedFrom: SettingsLevel?,
-    onOpenLevel: (SettingsLevel) -> Unit,
+    returnedFrom: SettingsLevel.Deeper?,
     onOpenTvSettings: () -> Unit,
     isDefaultHome: Boolean,
     onActivateDefaultHome: () -> Unit,
@@ -129,8 +116,8 @@ private fun ColumnScope.MainSettings(
     val activationFocusRequester = remember { FocusRequester() }
     LaunchedEffect(isDefaultHome, returnedFrom) {
         val focusRequester = when {
-            returnedFrom == SettingsLevel.Wallpaper -> wallpaperFocusRequester
-            returnedFrom == SettingsLevel.Apps -> appsFocusRequester
+            returnedFrom == SettingsLevel.Deeper.Wallpaper -> wallpaperFocusRequester
+            returnedFrom == SettingsLevel.Deeper.Apps -> appsFocusRequester
             !isDefaultHome -> activationFocusRequester
             else -> wallpaperFocusRequester
         }
@@ -138,7 +125,7 @@ private fun ColumnScope.MainSettings(
     }
     SettingsList(modifier = Modifier.weight(1f)) {
         SettingsRow(
-            onClick = { onOpenLevel(SettingsLevel.Wallpaper) },
+            onClick = { state.openSettingsLevel(SettingsLevel.Deeper.Wallpaper) },
             focusRequester = wallpaperFocusRequester,
         ) {
             SettingsSummary(stringResource(R.string.wallpaper)) {
@@ -150,7 +137,7 @@ private fun ColumnScope.MainSettings(
             Chevron()
         }
         SettingsRow(
-            onClick = { onOpenLevel(SettingsLevel.Apps) },
+            onClick = { state.openSettingsLevel(SettingsLevel.Deeper.Apps) },
             focusRequester = appsFocusRequester,
         ) {
             SettingsSummary(stringResource(R.string.apps)) {

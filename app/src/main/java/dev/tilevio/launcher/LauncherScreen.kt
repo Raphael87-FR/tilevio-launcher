@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
@@ -78,12 +77,9 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             onImportFailure = { state.show(LauncherMessage.WallpaperImportFailure) },
         )
     }
-    var settingsLevel by remember { mutableStateOf<SettingsLevel?>(null) }
-    val isSettingsVisible = settingsLevel != null
-    var returnedFromLevel by remember { mutableStateOf<SettingsLevel?>(null) }
+    val mode = state.mode
     val focusMemory = remember { FocusMemory() }
     var pickedWallpaperImage by remember { mutableStateOf<Uri?>(null) }
-    var tileMenu by remember { mutableStateOf<TileMenuRequest?>(null) }
 
     val defaultHome = dependencies.defaultHome
     val activateDefaultHome = rememberDefaultHomeActivator(defaultHome)
@@ -91,50 +87,30 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
         pickedWallpaperImage = uri
     }
 
-    val closeSettings = {
-        if (settingsLevel != null) {
-            focusMemory.preferGear()
-            // Leaving now, so that no frame shows a previewed Wallpaper behind the closed panel.
-            wallpaper.preview(null)
-            settingsLevel = null
-            returnedFromLevel = null
-        }
-    }
+    // Back and Home both leave the Wallpaper level: ending its preview now lets no frame show it outside that level.
     BackHandler {
-        val level = settingsLevel
-        if (state.movingApp != null) {
-            state.cancelMove()
-        } else if (tileMenu != null) {
-            tileMenu = null
-        } else if (level != null && level != SettingsLevel.Main) {
-            wallpaper.preview(null)
-            returnedFromLevel = level
-            settingsLevel = SettingsLevel.Main
-        } else {
-            closeSettings()
-        }
+        wallpaper.preview(null)
+        state.back()
     }
     CloseOnNewIntent {
-        state.cancelMove()
-        tileMenu = null
-        closeSettings()
+        wallpaper.preview(null)
+        state.home()
     }
     DisposableEffect(state) {
         onDispose(state.watchCatalog())
     }
     val visibleApps = state.visibleApps
-    val tileMenuApp = tileMenu?.let { request -> visibleApps.find { app -> app.key == request.appKey } }
     // Other elements stay unfocusable under the Settings panel or a Tile menu, which keep the remote focus.
-    val isOverlayVisible = isSettingsVisible || tileMenuApp != null
-    LaunchedEffect(tileMenuApp) {
-        // A menu whose App went away does not come back with it.
-        if (tileMenuApp == null) tileMenu = null
-    }
+    val isOverlayVisible = mode is LauncherMode.Settings || mode is LauncherMode.TileMenu
     val gridState = rememberLazyGridState()
     val focusRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
     val settingsFocusRequester = remember { FocusRequester() }
     val apps = state.apps
-    SideEffect { focusMemory.onLauncherOrder(apps) }
+    SideEffect {
+        focusMemory.onLauncherOrder(apps)
+        // Settings gives the focus back to the gear that opened it.
+        if (mode is LauncherMode.Settings) focusMemory.preferGear()
+    }
 
     LaunchedEffect(visibleApps, isOverlayVisible) {
         if (isOverlayVisible) return@LaunchedEffect
@@ -144,7 +120,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
         } else {
             val index = visibleApps.indexOf(target)
             // A moved Tile scrolls the grid only when it leaves the screen.
-            if (state.movingApp == null || !gridState.isFullyVisible(index)) {
+            if (mode !is LauncherMode.Move || !gridState.isFullyVisible(index)) {
                 gridState.scrollToItem(index)
             }
             requestFocusNextFrame { focusRequesters[target.key] }
@@ -156,7 +132,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
                 // While a Tile is lifted, the arrows move it instead of the focus, and OK keeps its new place.
-                if (state.movingApp == null) return@onPreviewKeyEvent false
+                if (state.mode !is LauncherMode.Move) return@onPreviewKeyEvent false
                 val offset = when (event.key) {
                     Key.DirectionLeft -> -1
                     Key.DirectionRight -> 1
@@ -206,7 +182,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             ) {
                 HomeClock(modifier = Modifier.padding(end = 16.dp))
                 SettingsAction(
-                    onClick = { settingsLevel = SettingsLevel.Main },
+                    onClick = state::openSettings,
                     focusRequester = settingsFocusRequester,
                     enabled = !isOverlayVisible,
                     modifier = Modifier.focusProperties {
@@ -246,9 +222,9 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                                 upFocusRequester = settingsFocusRequester.takeIf { index == 0 },
                                 onFocused = { focusMemory.onTileFocused(app, apps) },
                                 onOpen = { state.launch(app) },
-                                onOpenMenu = { anchor -> tileMenu = TileMenuRequest(app.key, anchor) },
+                                onOpenMenu = { anchor -> state.openTileMenu(app, anchor) },
                                 enabled = !isOverlayVisible,
-                                lifted = app.key == state.movingApp?.key,
+                                lifted = app.key == (mode as? LauncherMode.Move)?.appKey,
                             )
                         }
                     }
@@ -256,14 +232,12 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             }
         }
 
-        settingsLevel?.let { level ->
+        if (mode is LauncherMode.Settings) {
             Box(modifier = Modifier.matchParentSize().background(RemoteTokens.SettingsScrim))
             SettingsPanel(
                 state = state,
                 wallpaper = wallpaper,
-                level = level,
-                returnedFrom = returnedFromLevel,
-                onOpenLevel = { deeperLevel -> settingsLevel = deeperLevel },
+                level = mode.level,
                 onPickWallpaperImage = { pickWallpaperImage.launch(wallpaperImageTypes) },
                 onOpenTvSettings = { state.openTvSettings { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } },
                 isDefaultHome = defaultHome.isActive,
@@ -272,19 +246,12 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             )
         }
 
-        tileMenu?.let { request ->
-            val app = tileMenuApp ?: return@let
+        if (mode is LauncherMode.TileMenu) {
             TileMenu(
-                anchor = request.anchor,
+                anchor = mode.anchor,
                 surface = panelSurface(wallpaper.displayed),
-                onMove = {
-                    tileMenu = null
-                    state.startMove(app)
-                },
-                onHide = {
-                    tileMenu = null
-                    state.hide(app)
-                },
+                onMove = state::startMove,
+                onHide = state::hide,
             )
         }
 
@@ -295,7 +262,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (state.movingApp != null) {
+            if (mode is LauncherMode.Move) {
                 Notice(stringResource(R.string.tile_move_hint))
             }
             state.message?.let { message ->
@@ -330,9 +297,6 @@ private fun LazyGridState.isFullyVisible(index: Int): Boolean {
     return item.offset.y >= layoutInfo.viewportStartOffset &&
         item.offset.y + item.size.height <= layoutInfo.viewportEndOffset
 }
-
-/** The Tile, by its App's key, whose menu is open under [anchor], its bounds in the root. */
-private data class TileMenuRequest(val appKey: String, val anchor: Rect)
 
 @Composable
 private fun CloseOnNewIntent(onNewIntent: () -> Unit) {
