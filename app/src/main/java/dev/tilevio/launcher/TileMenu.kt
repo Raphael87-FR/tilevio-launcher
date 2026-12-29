@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
@@ -31,8 +30,7 @@ internal fun TileMenu(
 ) {
     val moveFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        withFrameNanos { }
-        moveFocusRequester.requestFocus()
+        requestFocusNextFrame { moveFocusRequester }
     }
     Column(
         modifier = Modifier

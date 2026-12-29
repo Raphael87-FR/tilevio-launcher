@@ -29,15 +29,14 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -82,7 +81,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     var settingsLevel by remember { mutableStateOf<SettingsLevel?>(null) }
     val isSettingsVisible = settingsLevel != null
     var returnedFromLevel by remember { mutableStateOf<SettingsLevel?>(null) }
-    var preferGearFocus by remember { mutableStateOf(false) }
+    val focusMemory = remember { FocusMemory() }
     var pickedWallpaperImage by remember { mutableStateOf<Uri?>(null) }
     var tileMenu by remember { mutableStateOf<TileMenuRequest?>(null) }
 
@@ -94,7 +93,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
 
     val closeSettings = {
         if (settingsLevel != null) {
-            preferGearFocus = true
+            focusMemory.preferGear()
             // Leaving now, so that no frame shows a previewed Wallpaper behind the closed panel.
             wallpaper.preview(null)
             settingsLevel = null
@@ -134,28 +133,21 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     val gridState = rememberLazyGridState()
     val focusRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
     val settingsFocusRequester = remember { FocusRequester() }
-    var focusedAppKey by remember { mutableStateOf<String?>(null) }
-    var focusedIndex by remember { mutableIntStateOf(0) }
-
-    fun preferredTileIndex(): Int {
-        val matchingIndex = visibleApps.indexOfFirst { app -> app.key == focusedAppKey }
-        return matchingIndex.takeIf { index -> index >= 0 }
-            ?: focusedIndex.coerceAtMost(visibleApps.lastIndex)
-    }
+    val apps = state.apps
+    SideEffect { focusMemory.onLauncherOrder(apps) }
 
     LaunchedEffect(visibleApps, isOverlayVisible) {
         if (isOverlayVisible) return@LaunchedEffect
-        if (preferGearFocus || visibleApps.isEmpty()) {
-            withFrameNanos { }
-            settingsFocusRequester.requestFocus()
+        val target = focusMemory.target(visibleApps)
+        if (target == null) {
+            requestFocusNextFrame { settingsFocusRequester }
         } else {
-            val index = preferredTileIndex()
+            val index = visibleApps.indexOf(target)
             // A moved Tile scrolls the grid only when it leaves the screen.
             if (state.movingApp == null || !gridState.isFullyVisible(index)) {
                 gridState.scrollToItem(index)
             }
-            withFrameNanos { }
-            focusRequesters[visibleApps[index].key]?.requestFocus()
+            requestFocusNextFrame { focusRequesters[target.key] }
         }
     }
 
@@ -218,7 +210,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                     focusRequester = settingsFocusRequester,
                     enabled = !isOverlayVisible,
                     modifier = Modifier.focusProperties {
-                        val key = visibleApps.getOrNull(preferredTileIndex())?.key ?: return@focusProperties
+                        val key = focusMemory.nearestTile(visibleApps)?.key ?: return@focusProperties
                         val isTileVisible = gridState.layoutInfo.visibleItemsInfo.any { item -> item.key == key }
                         if (isTileVisible) {
                             focusRequesters[key]?.let { requester ->
@@ -230,7 +222,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 )
             }
             Box(modifier = Modifier.weight(1f)) {
-                if (state.apps.isEmpty()) {
+                if (apps.isEmpty()) {
                     EmptyCatalog(R.string.empty_catalog)
                 } else if (visibleApps.isEmpty()) {
                     EmptyCatalog(R.string.all_apps_hidden)
@@ -252,11 +244,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                                 app = app,
                                 focusRequester = focusRequesters.getOrPut(app.key) { FocusRequester() },
                                 upFocusRequester = settingsFocusRequester.takeIf { index == 0 },
-                                onFocused = {
-                                    preferGearFocus = false
-                                    focusedAppKey = app.key
-                                    focusedIndex = index
-                                },
+                                onFocused = { focusMemory.onTileFocused(app, apps) },
                                 onOpen = { state.launch(app) },
                                 onOpenMenu = { anchor -> tileMenu = TileMenuRequest(app.key, anchor) },
                                 enabled = !isOverlayVisible,
