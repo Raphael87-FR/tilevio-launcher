@@ -42,7 +42,3 @@ internal class FocusMemory {
             ?: visibleApps.firstOrNull()
     }
 }
-
-/** Unlike its key, stays the same when an update changes the activity that opens the App. */
-private val App.packageName: String
-    get() = componentName.packageName

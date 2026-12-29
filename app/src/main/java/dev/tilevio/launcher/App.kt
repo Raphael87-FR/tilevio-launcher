@@ -14,6 +14,13 @@ data class App(
 ) {
     val key: String
         get() = componentName.flattenToString()
+
+    /**
+     * The identity to store, as Hidden Apps and Launcher order do.
+     * Unlike [key], stays the same when an update changes the activity that opens the App.
+     */
+    val packageName: String
+        get() = componentName.packageName
 }
 
 /** Installed Apps other than Tilevio itself, one per package. */
