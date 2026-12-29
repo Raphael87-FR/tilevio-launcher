@@ -111,6 +111,18 @@ class FocusMemoryTest {
     }
 
     @Test
+    fun theTileNearestToAHiddenAppIsReachedFromTheGear() {
+        memory.onTileFocused(bravo, apps)
+        memory.preferGear()
+
+        val withoutBravo = listOf(alpha, charlie, delta)
+        assertEquals(null, memory.target(withoutBravo))
+        assertEquals(charlie, memory.nearestTile(withoutBravo))
+        assertEquals(alpha, memory.nearestTile(listOf(alpha)))
+        assertEquals(bravo, memory.nearestTile(apps))
+    }
+
+    @Test
     fun theGearGetsTheFocusWhenNoTileIsVisible() {
         memory.onTileFocused(bravo, apps)
 

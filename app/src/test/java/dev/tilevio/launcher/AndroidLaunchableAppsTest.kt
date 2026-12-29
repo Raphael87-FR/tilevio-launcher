@@ -1,5 +1,6 @@
 package dev.tilevio.launcher
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -86,6 +87,45 @@ class AndroidLaunchableAppsTest {
         )
     }
 
+    @Test
+    fun packageWithATvAndAMobileEntryIsLoadedFromItsTvEntryOnly() {
+        install(ALPHA, "TV Alpha", Color.RED, lastUpdateTime = 1)
+        addEntry(ALPHA, "Mobile Alpha", "MobileActivity", Intent.CATEGORY_LAUNCHER, bannerResource = 0)
+
+        val app = launchableApps.load(emptyList()).single()
+
+        assertEquals(ComponentName(ALPHA, "$ALPHA.TvActivity"), app.componentName)
+        assertEquals("TV Alpha", app.label)
+    }
+
+    @Test
+    fun packageWithOnlyAMobileEntryIsLoadedWithoutBanner() {
+        shadowOf(packageManager).installPackage(PackageInfo().apply { packageName = ALPHA })
+        addDrawable(ALPHA, ICON_RESOURCE, solidImage(64, 32, Color.YELLOW))
+        addEntry(ALPHA, "Mobile Alpha", "MobileActivity", Intent.CATEGORY_LAUNCHER, bannerResource = 0)
+
+        val app = launchableApps.load(emptyList()).single()
+
+        assertEquals(ComponentName(ALPHA, "$ALPHA.MobileActivity"), app.componentName)
+        assertEquals(null, app.banner)
+    }
+
+    @Test
+    fun bannerIsBoundedToTheTileAndASmallIconKeepsItsSize() {
+        install(ALPHA, "Alpha", Color.RED, lastUpdateTime = 1)
+        addDrawable(ALPHA, ICON_RESOURCE, solidImage(64, 32, Color.YELLOW))
+        addDrawable(ALPHA, BANNER_RESOURCE, solidImage(384, 216, Color.RED))
+
+        val app = launchableApps.load(emptyList()).single()
+
+        assertEquals(64, app.icon.width)
+        assertEquals(32, app.icon.height)
+        assertEquals(Color.YELLOW, app.icon.getPixel(0, 0))
+        assertEquals(320, app.banner?.width)
+        assertEquals(180, app.banner?.height)
+        assertEquals(Color.RED, app.banner?.getPixel(0, 0))
+    }
+
     private fun List<App>.app(packageName: String): App =
         single { app -> app.componentName.packageName == packageName }
 
@@ -97,25 +137,32 @@ class AndroidLaunchableAppsTest {
         activityName: String = "TvActivity",
     ) {
         uninstall(packageName)
-        val shadowPackageManager = shadowOf(packageManager)
-        shadowPackageManager.installPackage(
+        shadowOf(packageManager).installPackage(
             PackageInfo().apply {
                 this.packageName = packageName
                 this.lastUpdateTime = lastUpdateTime
             },
         )
-        val bitmap = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
-        shadowPackageManager.addDrawableResolution(packageName, ICON_RESOURCE, BitmapDrawable(context.resources, bitmap))
-        shadowPackageManager.addDrawableResolution(packageName, BANNER_RESOURCE, BitmapDrawable(context.resources, bitmap))
-        shadowPackageManager.addResolveInfoForIntent(
-            leanbackIntent,
+        val bitmap = solidImage(64, 36, color)
+        addDrawable(packageName, ICON_RESOURCE, bitmap)
+        addDrawable(packageName, BANNER_RESOURCE, bitmap)
+        addEntry(packageName, label, activityName, Intent.CATEGORY_LEANBACK_LAUNCHER, BANNER_RESOURCE)
+    }
+
+    private fun addDrawable(packageName: String, resource: Int, bitmap: Bitmap) {
+        shadowOf(packageManager).addDrawableResolution(packageName, resource, BitmapDrawable(context.resources, bitmap))
+    }
+
+    private fun addEntry(packageName: String, label: String, activityName: String, category: String, bannerResource: Int) {
+        shadowOf(packageManager).addResolveInfoForIntent(
+            Intent(Intent.ACTION_MAIN).addCategory(category),
             ResolveInfo().apply {
                 nonLocalizedLabel = label
                 activityInfo = ActivityInfo().apply {
                     this.packageName = packageName
                     name = "$packageName.$activityName"
                     icon = ICON_RESOURCE
-                    banner = BANNER_RESOURCE
+                    banner = bannerResource
                 }
             },
         )

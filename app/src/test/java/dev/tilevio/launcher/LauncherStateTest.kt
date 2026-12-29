@@ -304,6 +304,11 @@ class LauncherStateTest {
         state.home()
         assertEquals(LauncherMode.Tiles, state.mode)
 
+        state.openSettings()
+        assertEquals(LauncherMode.Settings(SettingsLevel.Main()), state.mode)
+        state.home()
+        assertEquals(LauncherMode.Tiles, state.mode)
+
         state.startMoveOf(state.apps.first())
         state.move(1)
         state.home()
