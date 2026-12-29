@@ -288,7 +288,7 @@ class WallpaperStateTest {
     }
 
     @Test
-    fun failedSecondImportIsReportedAndKeepsThePreviousImage() {
+    fun failedImageImportIsReportedAndKeepsThePreviousImage() {
         val previous = storeImage(Color.RED)
         val document = registerInvalidImage(context, "content://example/invalid")
         val state = wallpaperState()

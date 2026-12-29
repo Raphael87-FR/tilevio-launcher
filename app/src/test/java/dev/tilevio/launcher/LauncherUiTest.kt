@@ -248,6 +248,8 @@ class LauncherUiTest {
         composeRule.onNodeWithText("Custom image").assertIsSelected().assertIsFocused()
         composeRule.onNodeWithText("Aubergine").assertIsNotSelected()
         composeRule.onNodeWithText("Change image…").assertIsDisplayed()
+        // Red with 8% white.
+        assertColorNear(0xFFFF1414.toInt(), panelPixel())
         composeRule.onNodeWithText("Import an image…").assertDoesNotExist()
         pressBack()
         composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Custom image"))
@@ -567,6 +569,7 @@ class LauncherUiTest {
 
         activateDefaultHome()
 
+        assertEquals(1, testApplication.defaultHomeAdapter.homeSettingsIntents.size)
         composeRule.onNodeWithText("Couldn't open the default home settings.").assertIsDisplayed()
         composeRule.onNodeWithText("Set Tilevio as default home").assertIsFocused()
     }
@@ -687,7 +690,7 @@ class LauncherUiTest {
 
     @Test
     fun backClosesSettingsAndFocusesTheGear() {
-        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
         launchLauncher()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
         composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
@@ -700,6 +703,7 @@ class LauncherUiTest {
         composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
         composeRule.onNodeWithText("Set Tilevio as default home").assertDoesNotExist()
 
+        // The last focused Tile, not Charlie, which is nearer to the gear on screen.
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
         composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
     }
