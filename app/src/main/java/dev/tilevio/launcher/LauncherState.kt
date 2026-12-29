@@ -75,9 +75,10 @@ internal class LauncherState(
         if (mode is LauncherMode.Settings) mode = LauncherMode.Settings(level)
     }
 
-    /** Opens the Tile Menu of [app] under [anchor], the bounds of its Tile, unless something else has the remote. */
+    /** Opens the Tile Menu of [app] under [anchor], the bounds of its Tile, unless something else has the remote or [app] went away. */
     fun openTileMenu(app: App, anchor: Rect) {
-        if (mode == LauncherMode.Tiles) mode = LauncherMode.TileMenu(app.key, anchor)
+        if (mode != LauncherMode.Tiles || visibleApps.none { visible -> visible.key == app.key }) return
+        mode = LauncherMode.TileMenu(app.key, anchor)
     }
 
     /** Leaves the current mode by one step: a deeper Settings level for the main one, anything else for the Tiles. */

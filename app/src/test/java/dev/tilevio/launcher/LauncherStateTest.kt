@@ -220,6 +220,19 @@ class LauncherStateTest {
     }
 
     @Test
+    fun tileMenuDoesNotOpenForAnAppThatWentAway() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        val state = launcherState()
+        val alpha = state.apps.first()
+        launchableApps.apps = listOf(app("Bravo", "bravo"))
+        packageChangeEvents.emit()
+
+        state.openTileMenu(alpha, anchor)
+
+        assertEquals(LauncherMode.Tiles, state.mode)
+    }
+
+    @Test
     fun moveAndHideDoNothingWithoutTheTileMenu() {
         launchableApps.apps = listOf(app("Alpha", "alpha"))
         val state = launcherState()

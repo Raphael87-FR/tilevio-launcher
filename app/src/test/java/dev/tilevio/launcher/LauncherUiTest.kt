@@ -1190,6 +1190,21 @@ class LauncherUiTest {
     }
 
     @Test
+    fun arrowsMoveTheTileWhenAccessibilityStartsTheMoveFromTheGear() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        launchLauncher()
+        openSettings()
+        pressBack()
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+
+        composeRule.onNodeWithContentDescription("Alpha").performSemanticsAction(SemanticsActions.OnLongClick)
+        composeRule.onNodeWithText("Move").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+
+        assertEquals(listOf("Bravo", "Alpha"), visibleAppNames())
+    }
+
+    @Test
     fun launcherOrderSurvivesActivityRecreationAndOrdersTheAppsLevel() {
         testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
         launchLauncher()

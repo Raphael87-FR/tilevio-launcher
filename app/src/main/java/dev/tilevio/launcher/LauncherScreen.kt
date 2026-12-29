@@ -184,7 +184,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 SettingsAction(
                     onClick = state::openSettings,
                     focusRequester = settingsFocusRequester,
-                    enabled = mode == LauncherMode.Tiles,
+                    enabled = !isOverlayVisible,
                     modifier = Modifier.focusProperties {
                         val key = focusMemory.nearestTile(visibleApps)?.key ?: return@focusProperties
                         val isTileVisible = gridState.layoutInfo.visibleItemsInfo.any { item -> item.key == key }
