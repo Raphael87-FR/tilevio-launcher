@@ -33,13 +33,26 @@ enum class Wallpaper(val id: String, val color: Color, val labelRes: Int) {
 /** The image types an import can decode: those [BitmapRegionDecoder] reads. */
 val wallpaperImageTypes = arrayOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif")
 
+/** Names what the user can choose as Wallpaper, without holding the image. */
+sealed interface WallpaperChoice {
+    /** The last imported image, whichever it is by now. */
+    data object ImportedImage : WallpaperChoice
+}
+
 sealed interface WallpaperSelection {
-    data class Solid(val wallpaper: Wallpaper) : WallpaperSelection
+    data class Solid(val wallpaper: Wallpaper) : WallpaperSelection, WallpaperChoice
     /** Derives the image's average color once: construct it off the main thread. */
     data class Image(val bitmap: Bitmap) : WallpaperSelection {
         val averageColor: Color = bitmap.averageColor()
     }
 }
+
+/** The choice that [this] Wallpaper comes from. */
+val WallpaperSelection.choice: WallpaperChoice
+    get() = when (this) {
+        is WallpaperSelection.Solid -> this
+        is WallpaperSelection.Image -> WallpaperChoice.ImportedImage
+    }
 
 /** The color of [this] Wallpaper: its solid color, or the image's average color. */
 val WallpaperSelection.color: Color

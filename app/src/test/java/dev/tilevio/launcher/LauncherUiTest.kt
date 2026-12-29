@@ -287,6 +287,23 @@ class LauncherUiTest {
     }
 
     @Test
+    fun imageImportedWhileCustomImageIsFocusedReplacesThePreviewedImage() {
+        val red = registerTestImage(testApplication, "content://example/red", solidImage(4, 4, Color.RED))
+        val green = registerTestImage(testApplication, "content://example/green", solidImage(4, 4, Color.GREEN))
+        launchLauncher()
+        openSettings()
+        completeSuccessfulImageSelection(openImagePicker(), red)
+        val picker = openImagePicker()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        composeRule.onNodeWithText("Custom image").assertIsFocused()
+
+        completeImageSelection(picker, green.uri)
+
+        composeRule.onNodeWithText("Custom image").assertIsSelected().assertIsFocused()
+        assertTrue(isDimmedColor(wallpaperPixel(), Color.GREEN))
+    }
+
+    @Test
     fun imageSelectionStillAppliesAfterActivityRecreationInDocumentPicker() {
         val document = registerTestImage(testApplication, "content://example/wallpaper", solidImage(4, 4, Color.RED))
         launchLauncher()

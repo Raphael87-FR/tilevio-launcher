@@ -71,6 +71,14 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val state = remember(dependencies, scope) { LauncherState(dependencies, scope) }
+    val wallpaper = remember(state) {
+        WallpaperState(
+            store = dependencies.wallpaperStore,
+            ioDispatcher = dependencies.ioDispatcher,
+            scope = scope,
+            onImportFailure = { state.show(LauncherMessage.WallpaperImportFailure) },
+        )
+    }
     var settingsLevel by remember { mutableStateOf<SettingsLevel?>(null) }
     val isSettingsVisible = settingsLevel != null
     var returnedFromLevel by remember { mutableStateOf<SettingsLevel?>(null) }
@@ -88,7 +96,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
         if (settingsLevel != null) {
             preferGearFocus = true
             // Leaving now, so that no frame shows a previewed Wallpaper behind the closed panel.
-            state.previewWallpaper(null)
+            wallpaper.preview(null)
             settingsLevel = null
             returnedFromLevel = null
         }
@@ -100,7 +108,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
         } else if (tileMenu != null) {
             tileMenu = null
         } else if (level != null && level != SettingsLevel.Main) {
-            state.previewWallpaper(null)
+            wallpaper.preview(null)
             returnedFromLevel = level
             settingsLevel = SettingsLevel.Main
         } else {
@@ -179,10 +187,10 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     ) {
         LaunchedEffect(pickedWallpaperImage) {
             val uri = pickedWallpaperImage ?: return@LaunchedEffect
-            state.importWallpaperImage(uri = uri, width = constraints.maxWidth, height = constraints.maxHeight)
+            wallpaper.importImage(uri = uri, width = constraints.maxWidth, height = constraints.maxHeight)
             pickedWallpaperImage = null
         }
-        when (val currentWallpaper = state.displayedWallpaper) {
+        when (val currentWallpaper = wallpaper.displayed) {
             is WallpaperSelection.Solid -> Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -264,6 +272,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             Box(modifier = Modifier.matchParentSize().background(RemoteTokens.SettingsScrim))
             SettingsPanel(
                 state = state,
+                wallpaper = wallpaper,
                 level = level,
                 returnedFrom = returnedFromLevel,
                 onOpenLevel = { deeperLevel -> settingsLevel = deeperLevel },
@@ -279,7 +288,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             val app = tileMenuApp ?: return@let
             TileMenu(
                 anchor = request.anchor,
-                surface = panelSurface(state.displayedWallpaper),
+                surface = panelSurface(wallpaper.displayed),
                 onMove = {
                     tileMenu = null
                     state.startMove(app)
