@@ -288,6 +288,20 @@ class WallpaperStateTest {
     }
 
     @Test
+    fun failedImageImportIsReportedAndKeepsThePreviousImage() {
+        val previous = storeImage(Color.RED)
+        val document = registerInvalidImage(context, "content://example/invalid")
+        val state = wallpaperState()
+
+        state.importImage(document.uri, width = 1920, height = 1080)
+
+        assertEquals(1, importFailures)
+        assertSame(previous.bitmap, (state.selected as WallpaperSelection.Image).bitmap)
+        val stored = SharedPreferencesWallpaperStore(context).selection as WallpaperSelection.Image
+        assertColorNear(Color.RED, stored.bitmap.getPixel(0, 0))
+    }
+
+    @Test
     fun previewOfTheImportedImageFollowsALaterImport() {
         storeImage(Color.RED)
         val state = wallpaperState()

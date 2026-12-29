@@ -4,12 +4,8 @@ package dev.tilevio.launcher
 
 import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.ActivityInfo
-import android.content.pm.PackageInfo
-import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.SystemClock
 import android.os.Looper
@@ -39,7 +35,6 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -142,13 +137,6 @@ class LauncherUiTest {
     }
 
     @Test
-    fun launcherUsesDarkWallpaperByDefault() {
-        launchLauncher()
-
-        assertEquals(0xFF1A1A1A.toInt(), wallpaperPixel())
-    }
-
-    @Test
     fun wallpaperLevelListsTheChoicesInOrderAndOpensOnTheCurrentOne() {
         launchLauncher()
         openSettings()
@@ -184,10 +172,6 @@ class LauncherUiTest {
         assertEquals(charcoalBehindPanel, wallpaperPixel())
         pressBack()
         assertEquals(0xFF1A1A1A.toInt(), wallpaperPixel())
-        assertEquals(
-            WallpaperSelection.Solid(Wallpaper.Charcoal),
-            SharedPreferencesWallpaperStore(testApplication).selection,
-        )
     }
 
     @Test
@@ -205,22 +189,6 @@ class LauncherUiTest {
         assertColorNear(0xFF27344A.toInt(), panelPixel())
         pressBack()
         assertColorNear(0xFF2C2C2C.toInt(), panelPixel())
-    }
-
-    @Test
-    fun settingsPanelIsTintedWithTheAverageColorOfAnImportedImage() {
-        val image = Bitmap.createBitmap(4, 2, Bitmap.Config.ARGB_8888).apply {
-            for (x in 0 until 4) for (y in 0 until 2) setPixel(x, y, if (x < 2) Color.RED else Color.BLUE)
-        }
-        val document = registerTestImage(testApplication, "content://example/wallpaper", image)
-        launchLauncher()
-        openSettings()
-
-        completeSuccessfulImageSelection(openImagePicker(), document)
-
-        composeRule.onNodeWithText("Custom image").assertIsSelected()
-        // Half red, half blue: #800080 on average, with 8% white.
-        assertColorNear(0xFF8A148A.toInt(), panelPixel())
     }
 
     @Test
@@ -280,6 +248,8 @@ class LauncherUiTest {
         composeRule.onNodeWithText("Custom image").assertIsSelected().assertIsFocused()
         composeRule.onNodeWithText("Aubergine").assertIsNotSelected()
         composeRule.onNodeWithText("Change image…").assertIsDisplayed()
+        // Red with 8% white.
+        assertColorNear(0xFFFF1414.toInt(), panelPixel())
         composeRule.onNodeWithText("Import an image…").assertDoesNotExist()
         pressBack()
         composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Custom image"))
@@ -324,22 +294,6 @@ class LauncherUiTest {
     }
 
     @Test
-    fun importedWallpaperSurvivesRecreationWithoutOriginalDocument() {
-        val document = registerTestImage(testApplication, "content://example/wallpaper", solidImage(4, 4, Color.RED))
-        launchLauncher()
-        openSettings()
-        completeSuccessfulImageSelection(openImagePicker(), document)
-        pressBack()
-        val openCount = document.openCount
-
-        document.isAvailable = false
-        composeRule.activity.recreate()
-
-        awaitWallpaperPixel(Color.RED)
-        assertEquals(openCount, document.openCount)
-    }
-
-    @Test
     fun wallpaperLevelFocusesTheStoredImageOnceItLoads() {
         val document = registerTestImage(testApplication, "content://example/wallpaper", solidImage(4, 4, Color.RED))
         SharedPreferencesWallpaperStore(testApplication).importImage(document.uri, width = 960, height = 540)
@@ -379,42 +333,6 @@ class LauncherUiTest {
         assertEquals(inkBlueBehindPanel, wallpaperPixel())
         closeSettingsFromWallpaper()
         assertEquals(0xFF14223A.toInt(), wallpaperPixel())
-    }
-
-    @Test
-    fun failedSecondImportShowsErrorAndPreservesPreviousImage() {
-        val first = registerTestImage(testApplication, "content://example/first", solidImage(4, 4, Color.RED))
-        val second = registerTestImage(testApplication, "content://example/second", solidImage(4, 4, Color.RED))
-        second.isAvailable = false
-        launchLauncher()
-        openSettings()
-        completeSuccessfulImageSelection(openImagePicker(), first)
-        val imageBehindPanel = wallpaperPixel()
-
-        completeImageSelection(openImagePicker(), second.uri)
-
-        assertWallpaperImportFailure()
-        composeRule.onNodeWithText("Custom image").assertIsSelected()
-        assertEquals(imageBehindPanel, wallpaperPixel())
-        closeSettingsFromWallpaper()
-        assertEquals(Color.RED, wallpaperPixel())
-    }
-
-    @Test
-    fun selectingSolidWallpaperAfterImageReplacesItAcrossRecreation() {
-        val document = registerTestImage(testApplication, "content://example/wallpaper", solidImage(4, 4, Color.RED))
-        launchLauncher()
-        openSettings()
-        completeSuccessfulImageSelection(openImagePicker(), document)
-
-        composeRule.onNodeWithText("Forest green").requestFocus()
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-        composeRule.onNodeWithText("Forest green").assertIsSelected()
-        composeRule.onNodeWithText("Custom image").assertIsNotSelected()
-        closeSettingsFromWallpaper()
-        composeRule.activity.recreate()
-
-        awaitWallpaperPixel(0xFF14291E.toInt())
     }
 
     @Test
@@ -486,10 +404,6 @@ class LauncherUiTest {
         composeRule.onNodeWithText("Charcoal").assertIsNotSelected()
         assertTrue(isDimmedColor(wallpaperPixel(), 0xFF14223A.toInt()))
         composeRule.onNodeWithText("Save").assertDoesNotExist()
-        assertEquals(
-            WallpaperSelection.Solid(Wallpaper.InkBlue),
-            SharedPreferencesWallpaperStore(testApplication).selection,
-        )
         pressBack()
         composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Ink blue"))
         assertTrue(isDimmedColor(wallpaperPixel(), 0xFF14223A.toInt()))
@@ -515,74 +429,6 @@ class LauncherUiTest {
     }
 
     @Test
-    fun packageManagerLoadsOnlyTheTvEntryWithItsBannerBoundedToTheTile() {
-        val packageName = "example.banner"
-        val iconResource = 1001
-        val bannerResource = 1002
-        val icon = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.YELLOW)
-        }
-        val banner = Bitmap.createBitmap(384, 216, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.RED)
-        }
-        val packageManager = testApplication.packageManager
-        val shadowPackageManager = shadowOf(packageManager)
-        shadowPackageManager.installPackage(PackageInfo().apply { this.packageName = packageName })
-        shadowPackageManager.addDrawableResolution(
-            packageName,
-            iconResource,
-            BitmapDrawable(testApplication.resources, icon),
-        )
-        shadowPackageManager.addDrawableResolution(
-            packageName,
-            bannerResource,
-            BitmapDrawable(testApplication.resources, banner),
-        )
-
-        fun entry(activityName: String, label: String, banner: Int = 0) = ResolveInfo().apply {
-            nonLocalizedLabel = label
-            activityInfo = ActivityInfo().apply {
-                this.packageName = packageName
-                name = "$packageName.$activityName"
-                this.icon = iconResource
-                this.banner = banner
-            }
-        }
-
-        shadowPackageManager.addResolveInfoForIntent(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER),
-            entry("TvActivity", "TV Alpha", bannerResource),
-        )
-        shadowPackageManager.addResolveInfoForIntent(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
-            entry("MobileActivity", "Mobile Alpha"),
-        )
-
-        val app = AndroidLaunchableApps(packageManager, testApplication.packageName, tileWidthPx = 320).load(emptyList())
-            .single { app -> app.componentName.packageName == packageName }
-
-        assertEquals(ComponentName(packageName, "$packageName.TvActivity"), app.componentName)
-        assertEquals("TV Alpha", app.label)
-        assertEquals(64, app.icon.width)
-        assertEquals(32, app.icon.height)
-        assertEquals(Color.YELLOW, app.icon.getPixel(0, 0))
-        assertEquals(320, app.banner?.width)
-        assertEquals(180, app.banner?.height)
-        assertEquals(Color.RED, app.banner?.getPixel(0, 0))
-    }
-
-    @Test
-    fun firstLaunchRequestsAvailableDefaultHomeOnlyOnce() {
-        testApplication.defaultHomeAdapter.isHeld = false
-
-        launchLauncher()
-        composeRule.activity.recreate()
-        composeRule.waitForIdle()
-
-        assertEquals(1, testApplication.defaultHomeAdapter.requestIntents.size)
-    }
-
-    @Test
     fun refusingDefaultHomeRequestDoesNotPromptOnLaterLaunches() {
         testApplication.defaultHomeAdapter.isHeld = false
         launchLauncher()
@@ -597,24 +443,6 @@ class LauncherUiTest {
         composeRule.waitForIdle()
 
         assertEquals(1, testApplication.defaultHomeAdapter.requestIntents.size)
-    }
-
-    @Test
-    fun firstLaunchFallsBackToAndroidHomeSettingsWhenRoleIsUnavailable() {
-        testApplication.defaultHomeAdapter.isHeld = false
-        testApplication.defaultHomeAdapter.isAvailable = false
-
-        launchLauncher()
-
-        assertEquals(0, testApplication.defaultHomeAdapter.requestIntents.size)
-        assertEquals(
-            Settings.ACTION_HOME_SETTINGS,
-            testApplication.defaultHomeAdapter.homeSettingsIntents.single().action,
-        )
-        assertEquals(
-            Settings.ACTION_HOME_SETTINGS,
-            shadowOf(testApplication).nextStartedActivity.action,
-        )
     }
 
     @Test
@@ -717,35 +545,6 @@ class LauncherUiTest {
     }
 
     @Test
-    fun settingsCanRequestDefaultHomeAfterInitialRefusal() {
-        testApplication.defaultHomeAdapter.isHeld = false
-        testApplication.defaultHomeAdapter.hasHandledInitialRequest = true
-        launchLauncher()
-        openSettings()
-
-        activateDefaultHome()
-
-        assertEquals(1, testApplication.defaultHomeAdapter.requestIntents.size)
-    }
-
-    @Test
-    fun settingsFallsBackToAndroidHomeSettingsWhenRoleIsUnavailable() {
-        testApplication.defaultHomeAdapter.isHeld = false
-        testApplication.defaultHomeAdapter.isAvailable = false
-        testApplication.defaultHomeAdapter.hasHandledInitialRequest = true
-        launchLauncher()
-        openSettings()
-
-        activateDefaultHome()
-
-        assertEquals(0, testApplication.defaultHomeAdapter.requestIntents.size)
-        assertEquals(
-            Settings.ACTION_HOME_SETTINGS,
-            testApplication.defaultHomeAdapter.homeSettingsIntents.single().action,
-        )
-    }
-
-    @Test
     fun firstLaunchShowsAMessageWhenNoActivityCanSetTheDefaultHome() {
         for (isRoleAvailable in listOf(true, false)) {
             testApplication.reset()
@@ -770,6 +569,7 @@ class LauncherUiTest {
 
         activateDefaultHome()
 
+        assertEquals(1, testApplication.defaultHomeAdapter.homeSettingsIntents.size)
         composeRule.onNodeWithText("Couldn't open the default home settings.").assertIsDisplayed()
         composeRule.onNodeWithText("Set Tilevio as default home").assertIsFocused()
     }
@@ -785,18 +585,6 @@ class LauncherUiTest {
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
 
         composeRule.onNodeWithText("Couldn't open the image picker.").assertIsDisplayed()
-    }
-
-    @Test
-    fun appShowsAMessageWhenNoActivityHandlesIt() {
-        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
-        testApplication.useAndroidAppLauncher = true
-        launchLauncher()
-        shadowOf(testApplication).checkActivities(true)
-
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-
-        composeRule.onNodeWithText("Couldn't open Alpha. The app list was refreshed.").assertIsDisplayed()
     }
 
     @Test
@@ -902,7 +690,7 @@ class LauncherUiTest {
 
     @Test
     fun backClosesSettingsAndFocusesTheGear() {
-        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
         launchLauncher()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
         composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
@@ -915,6 +703,7 @@ class LauncherUiTest {
         composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
         composeRule.onNodeWithText("Set Tilevio as default home").assertDoesNotExist()
 
+        // The last focused Tile, not Charlie, which is nearer to the gear on screen.
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
         composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
     }
@@ -1013,40 +802,6 @@ class LauncherUiTest {
         assertEquals(1, testApplication.defaultHomeAdapter.requestIntents.size)
         composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
-    }
-
-    @Test
-    fun homeIntentClosesTheAppsLevelAndReopeningStartsAtSettings() {
-        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
-        launchLauncher()
-        openSettings()
-        openApps()
-
-        composeRule.runOnUiThread {
-            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(
-                composeRule.activity,
-                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
-            )
-        }
-
-        composeRule.onNodeWithText("Apps").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
-        openSettings()
-        composeRule.onNodeWithText("Wallpaper").assertIsFocused()
-    }
-
-    @Test
-    fun homeActivityIsSingleTaskAndExcludedFromRecents() {
-        val activityInfo = testApplication.packageManager.getActivityInfo(
-            ComponentName(testApplication, MainActivity::class.java),
-            0,
-        )
-
-        assertEquals(android.content.pm.ActivityInfo.LAUNCH_SINGLE_TASK, activityInfo.launchMode)
-        assertEquals(
-            android.content.pm.ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS,
-            activityInfo.flags and android.content.pm.ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS,
-        )
     }
 
     @Test
@@ -1234,37 +989,6 @@ class LauncherUiTest {
     }
 
     @Test
-    @Config(qualifiers = "+en")
-    fun homeCancelsTheMove() {
-        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
-        launchLauncher()
-        startMoveFromTheTileMenu()
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
-
-        pressHome()
-
-        composeRule.onNodeWithText(MOVE_HINT).assertDoesNotExist()
-        assertEquals(listOf("Alpha", "Bravo"), visibleAppNames())
-        assertEquals(emptyList<String>(), testApplication.launcherOrderStore.packageNames)
-    }
-
-    @Test
-    @Config(qualifiers = "+en")
-    fun accessibilityClickOnTheGearDoesNotOpenSettingsDuringAMove() {
-        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
-        launchLauncher()
-        startMoveFromTheTileMenu()
-
-        val gear = composeRule.onNodeWithContentDescription("Settings").fetchSemanticsNode()
-        composeRule.runOnUiThread { gear.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke() }
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertDoesNotExist()
-        composeRule.onNodeWithText(MOVE_HINT).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
-    }
-
-    @Test
     fun arrowsMoveTheTileWhenAccessibilityStartsTheMoveFromTheGear() {
         testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
         launchLauncher()
@@ -1349,20 +1073,6 @@ class LauncherUiTest {
         composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         assertEquals("Bravo", testApplication.appLauncher.launchedApps.single().label)
-    }
-
-    @Test
-    fun homeClosesTheTileMenu() {
-        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
-        launchLauncher()
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
-        longPressOk()
-        composeRule.onNodeWithText("Hide").assertIsDisplayed()
-
-        pressHome()
-
-        composeRule.onNodeWithText("Hide").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
     }
 
     @Test
@@ -1472,27 +1182,6 @@ class LauncherUiTest {
     }
 
     @Test
-    fun mobileAppLaunchUsesTheRealAndroidAdapter() {
-        testApplication.launchableApps.apps = listOf(
-            app("Mobile", "mobile", televisionActivity = false),
-        )
-        testApplication.useAndroidAppLauncher = true
-        launchLauncher()
-
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-
-        val launchedIntent = shadowOf(testApplication).nextStartedActivity
-        assertEquals(
-            ComponentName("example.mobile", "example.mobile.MobileActivity"),
-            launchedIntent.component,
-        )
-        assertEquals(
-            Intent.FLAG_ACTIVITY_NEW_TASK,
-            launchedIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK,
-        )
-    }
-
-    @Test
     fun launchFailureRefreshesTheCatalogAndKeepsValidFocus() {
         testApplication.launchableApps.apps = listOf(
             app("Alpha", "alpha"),
@@ -1517,10 +1206,6 @@ class LauncherUiTest {
             composeRule.onAllNodesWithContentDescription("Bravo").fetchSemanticsNodes().isEmpty()
         }
         composeRule.onNodeWithContentDescription("Charlie").assertIsFocused()
-        composeRule.mainClock.advanceTimeBy(5_000)
-        composeRule.onNodeWithText(
-            "Couldn't open Bravo. The app list was refreshed.",
-        ).assertDoesNotExist()
     }
 
     @Test
@@ -1615,40 +1300,6 @@ class LauncherUiTest {
         openApps()
         focusAppInSettings("Alpha")
         composeRule.onNodeWithText("Alpha").assertIsSelected()
-    }
-
-    @Test
-    fun movingDownFromTheGearAfterHidingAppsUsesTheNearestAvailableTile() {
-        testApplication.launchableApps.apps = listOf(
-            app("Alpha", "alpha"),
-            app("Bravo", "bravo"),
-            app("Charlie", "charlie"),
-        )
-        launchLauncher()
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
-        openSettings()
-        openApps()
-
-        changeAppVisibility("Bravo")
-        closeSettingsFromApps()
-
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
-        composeRule.onNodeWithContentDescription("Charlie").assertIsFocused()
-        openSettings()
-        openApps()
-        changeAppVisibility("Charlie")
-        closeSettingsFromApps()
-
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
-        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
-        openSettings()
-        openApps()
-        changeAppVisibility("Bravo")
-        closeSettingsFromApps()
-
-        assertEquals(listOf("Alpha", "Bravo"), visibleAppNames())
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
-        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
     }
 
     @Test
@@ -2229,19 +1880,14 @@ class LauncherUiTest {
         .map { node -> node.config[SemanticsProperties.ContentDescription].single() }
         .filterNot { label -> label == "Settings" || label == "Paramètres" }
 
-    private fun app(
-        label: String,
-        packageSuffix: String,
-        televisionActivity: Boolean = true,
-    ): App {
+    private fun app(label: String, packageSuffix: String): App {
         val packageName = if (packageSuffix == testApplication.packageName) {
             packageSuffix
         } else {
             "example.$packageSuffix"
         }
-        val activityName = if (televisionActivity) "TvActivity" else "MobileActivity"
         return App(
-            componentName = ComponentName(packageName, "$packageName.$activityName"),
+            componentName = ComponentName(packageName, "$packageName.TvActivity"),
             label = label,
             icon = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888),
         )

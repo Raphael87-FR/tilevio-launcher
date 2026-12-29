@@ -79,14 +79,17 @@ class SharedPreferencesWallpaperStoreTest {
     }
 
     @Test
-    fun importedImageIsAppliedAndRestoredByAFreshStore() {
-        val uri = registerTestImage(context, "content://example/wallpaper", solidImage(4, 4, Color.RED)).uri
+    fun importedImageIsAppliedAndRestoredByAFreshStoreWithoutItsDocument() {
+        val document = registerTestImage(context, "content://example/wallpaper", solidImage(4, 4, Color.RED))
 
-        val imported = SharedPreferencesWallpaperStore(context).importImage(uri, width = 1920, height = 1080) as WallpaperSelection.Image
+        val imported = SharedPreferencesWallpaperStore(context).importImage(document.uri, width = 1920, height = 1080) as WallpaperSelection.Image
 
         assertEquals(Color.RED, imported.bitmap.getPixel(0, 0))
+        val openCount = document.openCount
+        document.isAvailable = false
         val restored = SharedPreferencesWallpaperStore(context).selection as WallpaperSelection.Image
         assertColorNear(Color.RED, restored.bitmap.getPixel(0, 0))
+        assertEquals(openCount, document.openCount)
     }
 
     @Test

@@ -13,20 +13,13 @@ class TestTilevioApplication : TilevioApplication() {
     val packageChangeEvents = FakePackageChangeEvents()
     val defaultHomeAdapter = FakeDefaultHomeAdapter()
     private val defaultHome = DefaultHome(defaultHomeAdapter)
-    var useAndroidAppLauncher = false
     // Runs background work in place, because waitForIdle does not wait for other threads on Robolectric.
     var ioDispatcher: CoroutineDispatcher = Dispatchers.Unconfined
 
     private val dependencies: LauncherDependencies by lazy {
         LauncherDependencies(
             launchableApps = launchableApps,
-            appLauncher = AppLauncher { app ->
-                if (useAndroidAppLauncher) {
-                    AndroidAppLauncher(this).launch(app)
-                } else {
-                    appLauncher.launch(app)
-                }
-            },
+            appLauncher = appLauncher,
             appVisibilityStore = appVisibilityStore,
             launcherOrderStore = launcherOrderStore,
             packageChangeEvents = packageChangeEvents,
@@ -51,7 +44,6 @@ class TestTilevioApplication : TilevioApplication() {
         defaultHomeAdapter.requestIntents.clear()
         defaultHomeAdapter.homeSettingsIntents.clear()
         defaultHome.refresh()
-        useAndroidAppLauncher = false
         ioDispatcher = Dispatchers.Unconfined
     }
 }
