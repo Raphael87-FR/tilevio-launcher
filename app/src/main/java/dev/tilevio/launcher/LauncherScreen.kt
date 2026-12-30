@@ -89,9 +89,11 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
         pickedWallpaperImage = uri
     }
 
-    // Back and Home both leave the Wallpaper level: ending its preview now lets no frame show it outside that level.
+    // Back and Home both leave the level that previews a Wallpaper: ending its preview now lets no frame show it
+    // outside that level. From the sliders, Back returns to "Color", which previews the saved color.
     BackHandler {
-        wallpaper.preview(null)
+        val isAdjustingColor = (state.mode as? LauncherMode.Settings)?.level == SettingsLevel.Color
+        wallpaper.preview(wallpaper.savedColor.takeIf { isAdjustingColor })
         state.back()
     }
     CloseOnNewIntent {
@@ -165,7 +167,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             is WallpaperSelection.Solid -> Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(currentWallpaper.wallpaper.color),
+                    .background(currentWallpaper.color),
             )
             is WallpaperSelection.Image -> Image(
                 bitmap = currentWallpaper.bitmap.asImageBitmap(),
@@ -243,6 +245,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 state = state,
                 wallpaper = wallpaper,
                 level = mode.level,
+                returnedFrom = mode.returnedFrom,
                 onPickWallpaperImage = {
                     state.open(LauncherMessage.ImagePickerFailure) { pickWallpaperImage.launch(wallpaperImageTypes) }
                 },

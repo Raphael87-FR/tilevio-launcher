@@ -47,12 +47,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** The Settings panel at [level]. On the main level, the row of the deeper level that Back just left takes the focus. */
+/** The Settings panel at [level]. The row of the deeper level just left, [returnedFrom], takes the focus. */
 @Composable
 internal fun SettingsPanel(
     state: LauncherState,
     wallpaper: WallpaperState,
     level: SettingsLevel,
+    returnedFrom: SettingsLevel?,
     onPickWallpaperImage: () -> Unit,
     onOpenTvSettings: () -> Unit,
     isDefaultHome: Boolean,
@@ -67,9 +68,9 @@ internal fun SettingsPanel(
             .background(surface)
             .padding(top = 28.dp),
     ) {
-        if (level is SettingsLevel.Deeper) {
+        level.parent?.let { parent ->
             BasicText(
-                text = stringResource(R.string.settings),
+                text = stringResource(parent.titleRes),
                 modifier = Modifier.padding(horizontal = 32.dp),
                 style = TextStyle(color = RemoteTokens.SettingsSecondaryText, fontSize = 14.sp),
             )
@@ -80,19 +81,28 @@ internal fun SettingsPanel(
             style = TextStyle(color = Color.White, fontSize = 28.sp),
         )
         when (level) {
-            is SettingsLevel.Main -> MainSettings(
+            SettingsLevel.Main -> MainSettings(
                 state = state,
                 wallpaper = wallpaper,
-                returnedFrom = level.returnedFrom,
+                returnedFrom = returnedFrom,
                 onOpenTvSettings = onOpenTvSettings,
                 isDefaultHome = isDefaultHome,
                 onActivateDefaultHome = onActivateDefaultHome,
             )
-            SettingsLevel.Deeper.Wallpaper -> WallpaperSettings(
+            SettingsLevel.Wallpaper -> WallpaperSettings(
                 wallpaper = wallpaper,
+                returnedFrom = returnedFrom,
+                onOpenColor = { state.openSettingsLevel(SettingsLevel.Color) },
                 onPickWallpaperImage = onPickWallpaperImage,
             )
-            SettingsLevel.Deeper.Apps -> AppsSettings(state, surface)
+            SettingsLevel.Color -> ColorSettings(
+                wallpaper = wallpaper,
+                onSave = { color ->
+                    wallpaper.select(color)
+                    state.back()
+                },
+            )
+            SettingsLevel.Apps -> AppsSettings(state, surface)
         }
     }
 }
@@ -101,7 +111,7 @@ internal fun SettingsPanel(
 private fun ColumnScope.MainSettings(
     state: LauncherState,
     wallpaper: WallpaperState,
-    returnedFrom: SettingsLevel.Deeper?,
+    returnedFrom: SettingsLevel?,
     onOpenTvSettings: () -> Unit,
     isDefaultHome: Boolean,
     onActivateDefaultHome: () -> Unit,
@@ -111,8 +121,8 @@ private fun ColumnScope.MainSettings(
     val activationFocusRequester = remember { FocusRequester() }
     LaunchedEffect(isDefaultHome, returnedFrom) {
         val focusRequester = when {
-            returnedFrom == SettingsLevel.Deeper.Wallpaper -> wallpaperFocusRequester
-            returnedFrom == SettingsLevel.Deeper.Apps -> appsFocusRequester
+            returnedFrom == SettingsLevel.Wallpaper -> wallpaperFocusRequester
+            returnedFrom == SettingsLevel.Apps -> appsFocusRequester
             !isDefaultHome -> activationFocusRequester
             else -> wallpaperFocusRequester
         }
@@ -120,19 +130,24 @@ private fun ColumnScope.MainSettings(
     }
     SettingsList(modifier = Modifier.weight(1f)) {
         SettingsRow(
-            onClick = { state.openSettingsLevel(SettingsLevel.Deeper.Wallpaper) },
+            onClick = { state.openSettingsLevel(SettingsLevel.Wallpaper) },
             focusRequester = wallpaperFocusRequester,
         ) {
             SettingsSummary(stringResource(R.string.wallpaper)) {
                 wallpaper.selected?.let { selection ->
                     WallpaperPreview(selection, shape = CircleShape, modifier = Modifier.size(14.dp))
-                    RowValue(stringResource(selection.labelRes))
+                    RowValue(
+                        when (selection) {
+                            is WallpaperSelection.Solid -> selection.hexCode
+                            is WallpaperSelection.Image -> stringResource(R.string.wallpaper_custom_image)
+                        },
+                    )
                 }
             }
             Chevron()
         }
         SettingsRow(
-            onClick = { state.openSettingsLevel(SettingsLevel.Deeper.Apps) },
+            onClick = { state.openSettingsLevel(SettingsLevel.Apps) },
             focusRequester = appsFocusRequester,
         ) {
             SettingsSummary(stringResource(R.string.apps)) {
@@ -169,12 +184,14 @@ private fun ColumnScope.MainSettings(
 }
 
 /**
- * The Wallpaper choices. Focusing one previews it behind the Tiles, OK selects it, and leaving
- * the level shows the selected Wallpaper again.
+ * The Wallpaper choices. Focusing one previews it behind the Tiles, OK selects the image or opens
+ * the sliders of the color, and leaving the level shows the selected Wallpaper again.
  */
 @Composable
 private fun ColumnScope.WallpaperSettings(
     wallpaper: WallpaperState,
+    returnedFrom: SettingsLevel?,
+    onOpenColor: () -> Unit,
     onPickWallpaperImage: () -> Unit,
 ) {
     DisposableEffect(wallpaper) {
@@ -183,18 +200,28 @@ private fun ColumnScope.WallpaperSettings(
     }
     val image = wallpaper.importedImage
     val selection = wallpaper.selected
-    // Until a stored image is known, nothing is selected: the import action takes the focus.
-    val focusedOption: WallpaperSelection? = selection?.takeIf { it !is WallpaperSelection.Image || image != null }
+    val initialSelection = remember { selection }
+    val focusedOption: WallpaperSelection? = when {
+        // Back from the sliders, "Color" has the focus even over a selected image, until another one is imported.
+        returnedFrom == SettingsLevel.Color && selection == initialSelection -> wallpaper.savedColor
+        // Until a stored image is known, nothing is selected: the import action takes the focus.
+        else -> selection?.takeIf { it !is WallpaperSelection.Image || image != null }
+    }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(focusedOption) {
         requestFocusNextFrame { focusRequester }
     }
     SettingsList(modifier = Modifier.weight(1f)) {
-        val options = Wallpaper.entries.map(WallpaperSelection::Solid) + listOfNotNull(image)
+        val options = listOfNotNull(wallpaper.savedColor, image)
         options.forEach { option ->
             val isSelected = option == selection
             SettingsRow(
-                onClick = { wallpaper.select(option.choice) },
+                onClick = {
+                    when (option) {
+                        is WallpaperSelection.Solid -> onOpenColor()
+                        is WallpaperSelection.Image -> wallpaper.select(option.choice)
+                    }
+                },
                 focusRequester = focusRequester.takeIf { option == focusedOption },
                 onFocusChange = { focused -> if (focused) wallpaper.preview(option.choice) },
                 selected = isSelected,
@@ -204,7 +231,13 @@ private fun ColumnScope.WallpaperSettings(
                     shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.size(width = 48.dp, height = 27.dp),
                 )
-                RowLabel(stringResource(option.labelRes))
+                when (option) {
+                    is WallpaperSelection.Solid -> {
+                        RowLabel(stringResource(R.string.wallpaper_color))
+                        RowValue(option.hexCode)
+                    }
+                    is WallpaperSelection.Image -> RowLabel(stringResource(R.string.wallpaper_custom_image))
+                }
                 RadioMark(isSelected)
             }
         }
@@ -230,21 +263,21 @@ private fun ColumnScope.WallpaperSettings(
             )
         }
     }
+    SettingsHint(stringResource(R.string.wallpaper_preview_hint))
+}
+
+/** What the remote does, at the bottom of a level. */
+@Composable
+internal fun SettingsHint(text: String) {
     BasicText(
-        text = stringResource(R.string.wallpaper_preview_hint),
+        text = text,
         modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
         style = TextStyle(color = RemoteTokens.SettingsSecondaryText, fontSize = 14.sp),
     )
 }
 
-private val WallpaperSelection.labelRes: Int
-    get() = when (this) {
-        is WallpaperSelection.Solid -> wallpaper.labelRes
-        is WallpaperSelection.Image -> R.string.wallpaper_custom_image
-    }
-
 @Composable
-private fun SettingsList(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsList(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -309,7 +342,7 @@ private fun SettingsLabel(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun RowValue(text: String) {
+internal fun RowValue(text: String) {
     BasicText(
         text = text,
         style = TextStyle(color = RemoteTokens.SettingsSecondaryText, fontSize = 16.sp),
@@ -350,7 +383,7 @@ private fun RadioMark(selected: Boolean) {
 
 /** A small sample of [selection]: its colour, or the image cropped to fill. */
 @Composable
-private fun WallpaperPreview(
+internal fun WallpaperPreview(
     selection: WallpaperSelection,
     shape: Shape,
     modifier: Modifier,
@@ -360,7 +393,7 @@ private fun WallpaperPreview(
         .clip(shape)
         .border(1.dp, Color.White.copy(alpha = 0.3f), shape)
     when (selection) {
-        is WallpaperSelection.Solid -> Box(modifier = modifier.background(selection.wallpaper.color))
+        is WallpaperSelection.Solid -> Box(modifier = modifier.background(selection.color))
         is WallpaperSelection.Image -> Image(
             bitmap = selection.bitmap.asImageBitmap(),
             contentDescription = null,

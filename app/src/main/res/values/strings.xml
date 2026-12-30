@@ -22,10 +22,13 @@
     <string name="set_default_home">Set Tilevio as default home</string>
     <string name="default_home_failure">Couldn\'t open the default home settings.</string>
     <string name="wallpaper">Wallpaper</string>
-    <string name="wallpaper_charcoal">Charcoal</string>
-    <string name="wallpaper_ink_blue">Ink blue</string>
-    <string name="wallpaper_forest_green">Forest green</string>
-    <string name="wallpaper_aubergine">Aubergine</string>
+    <string name="wallpaper_color">Color</string>
+    <string name="wallpaper_hue">Hue</string>
+    <string name="wallpaper_saturation">Saturation</string>
+    <string name="wallpaper_lightness">Lightness</string>
+    <string name="degrees">%1$d°</string>
+    <string name="percent">%1$d%%</string>
+    <string name="wallpaper_color_hint">The home screen shows the preview. Press OK to save, Back to cancel.</string>
     <string name="wallpaper_custom_image">Custom image</string>
     <string name="import_wallpaper_image">Import an image…</string>
     <string name="change_wallpaper_image">Change image…</string>

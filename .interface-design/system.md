@@ -30,15 +30,15 @@ Base: 4dp
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `wallpaper-default` | `#1A1A1A` | Charcoal, the default Wallpaper; user-configurable |
-| `wallpaper-solid` | `#1A1A1A`, `#14223A`, `#14291E`, `#2B1830` | Charcoal, Ink blue, Forest green and Aubergine, in that order |
+| `wallpaper-default` | `#1A1A1A` | Charcoal (hue 0°, saturation 0%, lightness 10%), the default Wallpaper |
+| `wallpaper-solid` | Any HSL color | Hue 0–359°, saturation and lightness 0–100%, in whole numbers, set by the user |
 | `foreground-on-wallpaper` | `#FFFFFF` or `#171717` | Clock, gear, move arrows and empty-Launcher messages: whichever has the higher WCAG contrast with the color of the Wallpaper on screen (an image counts as its average color, an unknown Wallpaper as `wallpaper-default`) |
 | `tile-surface` | Transparent | No added color behind App artwork |
 | `tile-border-resting` | Transparent | No permanent Tile frame |
 | `tile-border-focused` | `foreground-on-wallpaper` | Remote focus indication |
 | `tile-border-focus-contrast` | The other of `#FFFFFF` and `#171717` | Inner contrast edge on App artwork close to the outline color |
 | `settings-surface-resting` | Transparent | Gear without a permanent container |
-| `settings-panel-tint` | White at 8% over the Wallpaper color | Opaque surface over the right third of the Launcher: the previewed Wallpaper while a Wallpaper choice has the focus, else the selected one; an imported image counts as its average color. When text would not be legible, the lightness of the Wallpaper color is lowered first, keeping its hue and saturation. Also the Tile Menu surface |
+| `settings-panel-tint` | White at 8% over the Wallpaper color | Opaque surface over the right third of the Launcher: the previewed Wallpaper while a Wallpaper choice has the focus or a color is being adjusted, else the selected one; an imported image counts as its average color. When text would not be legible, the lightness of the Wallpaper color is lowered first, keeping its hue and saturation. Also the Tile Menu surface |
 | `settings-scrim` | Black at 32% opacity | Dims the Launcher while Settings is open |
 | `settings-row-focused` | White at 16% opacity | Fill of the Settings row with remote focus; its text stays white |
 | `settings-secondary-text` | White at 66% opacity | Row values, the breadcrumb and hints in Settings |
@@ -115,10 +115,13 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 
 ### Wallpaper
 
-- Offer both kinds of Wallpaper: the solid colors listed in `wallpaper-solid` and an imported image.
-- The main level's Wallpaper row shows the selected Wallpaper's name after a small dot of its color or image.
-- The Wallpaper level lists one row per solid color (16:9 swatch, name, radio mark), then a "Custom image" row with a small preview once an image has been imported, then a divider and an "Import an image…" action, named "Change image…" once an image exists.
-- The level opens focused on the selected Wallpaper. Focusing a choice previews it behind the Tiles; OK selects and stores it; leaving the level without OK shows the selected Wallpaper again. A successful import selects the image.
+- Offer both kinds of Wallpaper: any solid color (`wallpaper-solid`) and an imported image. There are no predefined colors.
+- The main level's Wallpaper row shows a small dot of the selected color or image, then the color's hex code or "Custom image". Hex codes are uppercase, in the form `#1A1A1A`.
+- The Wallpaper level lists a "Color" row (16:9 swatch of the last saved color, name, hex code, radio mark), then a "Custom image" row with a small preview once an image has been imported, then a divider and an "Import an image…" action, named "Change image…" once an image exists.
+- The level opens focused on the selected Wallpaper. Focusing a choice previews it behind the Tiles; OK on "Color" opens the color level, OK on "Custom image" selects and stores it; leaving the level without OK shows the selected Wallpaper again. A successful import selects the image.
+- The color level lists three sliders, Hue, Saturation and Lightness, then a swatch with the read-only hex code. It opens focused on Hue, on the last saved color. The Launcher previews the color live.
+- A slider is a Settings row: name and value above an 8dp track of the colors it leads to, with a 16dp white thumb edged in `#171717`. The Hue track always shows vivid colors, so that it stays readable for a grey. Left and Right change the value by 1, stop at both ends and never move the focus.
+- OK on any slider saves the whole color; Back discards it. Both return to "Color" in the Wallpaper level. Home closes Settings and discards it. The last saved color, hue of a grey included, is kept while an image is selected.
 - Do not bundle or impose the landscape from the visual reference.
 - Keep essential text and focus indicators legible over the Wallpaper on screen, previewed or selected: what is drawn directly on it takes `foreground-on-wallpaper`.
 - On the Settings panel and the Tile Menu, focused row included, white text reaches a contrast of 4.5:1 and `settings-secondary-text` 3:1. Surfaces that already pass keep the plain tint. The dimmed content of Hidden App rows is exempt: it is pale on purpose, and "Hidden" and the switch also tell the state.
@@ -149,3 +152,4 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - 2026-12-12. The main level gains a TV Settings row after Apps that starts the TV's system settings; it ends with an outward arrow, not a chevron, since it leaves Tilevio. When no activity handles it, the usual message appears. Full contract: GitHub issues #46 and #51.
 - 2026-12-27. A gear replaces the outward arrow for TV Settings. Wallpaper and Apps keep their chevrons and place values below labels so long translations leave room for the full label.
 - 2026-12-30. What is drawn directly on the Wallpaper turns `#171717` when that contrasts more than white with the Wallpaper's color, and the Tile focus outline swaps its two colors with it. The panel tint keeps the Wallpaper's hue but gets darker when its text would not be legible; text and marks inside the panel stay white. The four solid Wallpapers look as before. Full contract: GitHub issues #99 and #100.
+- 2026-12-30. The solid Wallpaper becomes any HSL color, set with three sliders in a third Settings level below Wallpaper; the four named colors are removed. The hue, saturation and lightness are stored rather than the RGB result, so that a grey keeps its hue. A color being adjusted is only a preview until OK. Full contract: GitHub issues #99 and #101.

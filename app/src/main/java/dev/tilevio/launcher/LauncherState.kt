@@ -67,10 +67,10 @@ internal class LauncherState(
 
     /** Opens Settings on its main level, unless the Tile Menu or a move has the remote. */
     fun openSettings() {
-        if (mode == LauncherMode.Tiles) mode = LauncherMode.Settings(SettingsLevel.Main())
+        if (mode == LauncherMode.Tiles) mode = LauncherMode.Settings(SettingsLevel.Main)
     }
 
-    fun openSettingsLevel(level: SettingsLevel.Deeper) {
+    fun openSettingsLevel(level: SettingsLevel) {
         if (mode is LauncherMode.Settings) mode = LauncherMode.Settings(level)
     }
 
@@ -80,14 +80,11 @@ internal class LauncherState(
         mode = LauncherMode.TileMenu(app.key, anchor)
     }
 
-    /** Leaves the current mode by one step: a deeper Settings level for the main one, anything else for the Tiles. */
+    /** Leaves the current mode by one step: a deeper Settings level for its parent, anything else for the Tiles. */
     fun back() {
         val level = (mode as? LauncherMode.Settings)?.level
-        mode = if (level is SettingsLevel.Deeper) {
-            LauncherMode.Settings(SettingsLevel.Main(returnedFrom = level))
-        } else {
-            LauncherMode.Tiles
-        }
+        val parent = level?.parent
+        mode = if (parent != null) LauncherMode.Settings(parent, returnedFrom = level) else LauncherMode.Tiles
     }
 
     /** Goes back to the Tiles from any mode. A move under way is cancelled. */

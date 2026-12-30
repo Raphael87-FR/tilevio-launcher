@@ -46,14 +46,14 @@ class WallpaperStateTest {
 
     @Test
     fun solidWallpaperIsShownBeforeAnyBackgroundRead() {
-        SharedPreferencesWallpaperStore(context).select(Wallpaper.ForestGreen)
+        SharedPreferencesWallpaperStore(context).select(Green)
 
         val state = wallpaperState(
             store = SharedPreferencesWallpaperStore(context),
             ioDispatcher = NeverRunningDispatcher,
         )
 
-        assertEquals(WallpaperSelection.Solid(Wallpaper.ForestGreen), state.selected)
+        assertEquals(Green, state.selected)
     }
 
     @Test
@@ -90,32 +90,51 @@ class WallpaperStateTest {
     fun selectingAWallpaperAppliesAndStoresIt() {
         val state = wallpaperState()
 
-        state.select(WallpaperSelection.Solid(Wallpaper.InkBlue))
+        state.select(InkBlue)
 
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.selected)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), SharedPreferencesWallpaperStore(context).selection)
+        assertEquals(InkBlue, state.selected)
+        assertEquals(InkBlue, SharedPreferencesWallpaperStore(context).selection)
     }
 
     @Test
     fun previewedWallpaperIsDisplayedWithoutBeingSelected() {
         val state = wallpaperState()
 
-        state.preview(WallpaperSelection.Solid(Wallpaper.InkBlue))
+        state.preview(InkBlue)
 
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.displayed)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.Charcoal), state.selected)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.Charcoal), SharedPreferencesWallpaperStore(context).selection)
+        assertEquals(InkBlue, state.displayed)
+        assertEquals(WallpaperSelection.Solid.Default, state.selected)
+        assertEquals(WallpaperSelection.Solid.Default, SharedPreferencesWallpaperStore(context).selection)
 
         state.preview(null)
 
-        assertEquals(WallpaperSelection.Solid(Wallpaper.Charcoal), state.displayed)
+        assertEquals(WallpaperSelection.Solid.Default, state.displayed)
+    }
+
+    @Test
+    fun savedColorIsKnownWhileAnImageIsSelected() {
+        wallpaperStore.select(InkBlue)
+        storeImage(Color.RED)
+
+        val state = wallpaperState(
+            store = SharedPreferencesWallpaperStore(context),
+            ioDispatcher = NeverRunningDispatcher,
+        )
+        assertEquals(null, state.selected)
+        assertEquals(InkBlue, state.savedColor)
+
+        state.preview(Green)
+        assertEquals(InkBlue, state.savedColor)
+
+        state.select(Green)
+        assertEquals(Green, state.savedColor)
     }
 
     @Test
     fun importedImageCanBeSelectedAgainAfterASolidWallpaper() {
         storeImage(Color.RED)
         val state = wallpaperState(store = SharedPreferencesWallpaperStore(context))
-        state.select(WallpaperSelection.Solid(Wallpaper.ForestGreen))
+        state.select(Green)
 
         state.loadImportedImage()
         val image = checkNotNull(state.importedImage)
@@ -157,12 +176,12 @@ class WallpaperStateTest {
     fun solidWallpaperSelectedDuringAnImageImportStaysApplied() {
         val document = registerTestImage(context, "content://example/wallpaper", solidImage(4, 4, Color.RED))
         val state = wallpaperState()
-        document.onOpen = { state.select(WallpaperSelection.Solid(Wallpaper.InkBlue)) }
+        document.onOpen = { state.select(InkBlue) }
 
         state.importImage(document.uri, width = 1920, height = 1080)
 
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.selected)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), SharedPreferencesWallpaperStore(context).selection)
+        assertEquals(InkBlue, state.selected)
+        assertEquals(InkBlue, SharedPreferencesWallpaperStore(context).selection)
     }
 
     @Test
@@ -183,13 +202,13 @@ class WallpaperStateTest {
 
         state.importImage(document.uri, width = 1920, height = 1080)
         check(imageStored.await(5, TimeUnit.SECONDS))
-        state.select(WallpaperSelection.Solid(Wallpaper.InkBlue))
+        state.select(InkBlue)
         applyImage.countDown()
         (backgroundDispatcher.executor as ExecutorService).submit {}.get(5, TimeUnit.SECONDS)
         shadowOf(Looper.getMainLooper()).idle()
 
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.selected)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), SharedPreferencesWallpaperStore(context).selection)
+        assertEquals(InkBlue, state.selected)
+        assertEquals(InkBlue, SharedPreferencesWallpaperStore(context).selection)
     }
 
     @Test
@@ -222,12 +241,12 @@ class WallpaperStateTest {
         check(imports.started.await(5, TimeUnit.SECONDS))
         previousScope.cancel()
         val state = wallpaperState()
-        state.select(WallpaperSelection.Solid(Wallpaper.InkBlue))
+        state.select(InkBlue)
 
         imports.finish()
 
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.selected)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), SharedPreferencesWallpaperStore(context).selection)
+        assertEquals(InkBlue, state.selected)
+        assertEquals(InkBlue, SharedPreferencesWallpaperStore(context).selection)
     }
 
     @Test
@@ -248,12 +267,12 @@ class WallpaperStateTest {
         )
         check(decoded.await(5, TimeUnit.SECONDS))
 
-        restoredStore.select(Wallpaper.InkBlue)
+        restoredStore.select(InkBlue)
         showDecoded.countDown()
         (backgroundDispatcher.executor as ExecutorService).submit {}.get(5, TimeUnit.SECONDS)
         shadowOf(Looper.getMainLooper()).idle()
 
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.selected)
+        assertEquals(InkBlue, state.selected)
     }
 
     @Test
@@ -277,14 +296,14 @@ class WallpaperStateTest {
 
     @Test
     fun failedImageImportIsReportedAndKeepsThePreviousWallpaper() {
-        wallpaperStore.select(Wallpaper.InkBlue)
+        wallpaperStore.select(InkBlue)
         val document = registerInvalidImage(context, "content://example/invalid")
         val state = wallpaperState()
 
         state.importImage(document.uri, width = 1920, height = 1080)
 
         assertEquals(1, importFailures)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.selected)
+        assertEquals(InkBlue, state.selected)
     }
 
     @Test
@@ -319,12 +338,12 @@ class WallpaperStateTest {
         val state = wallpaperState(ioDispatcher = backgroundDispatcher)
         state.importImage(imports.document.uri, width = 1920, height = 1080)
         check(imports.started.await(5, TimeUnit.SECONDS))
-        state.select(WallpaperSelection.Solid(Wallpaper.InkBlue))
+        state.select(InkBlue)
 
         imports.finish()
 
         assertEquals(0, importFailures)
-        assertEquals(WallpaperSelection.Solid(Wallpaper.InkBlue), state.selected)
+        assertEquals(InkBlue, state.selected)
     }
 
     private fun storeImage(color: Int): WallpaperSelection.Image {

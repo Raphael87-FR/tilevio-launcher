@@ -25,6 +25,9 @@ class WallpaperState(
     /** Null while a stored image remains to be decoded. */
     var selected: WallpaperSelection? by mutableStateOf(null)
         private set
+    /** The last solid color selected, even while an image is. */
+    var savedColor: WallpaperSelection.Solid by mutableStateOf(store.savedColor)
+        private set
     /** The last imported image, selected or not, once known: see [loadImportedImage]. */
     var importedImage: WallpaperSelection.Image? by mutableStateOf(null)
         private set
@@ -57,6 +60,7 @@ class WallpaperState(
     private fun showStoredSelection() {
         val selection = store.knownSelection ?: return
         selected = selection
+        savedColor = store.savedColor
         if (selection is WallpaperSelection.Image) {
             importedImage = selection
         }
@@ -70,7 +74,7 @@ class WallpaperState(
         // The store ignores a superseded import; cancelling it silences its failure.
         importJob?.cancel()
         when (choice) {
-            is WallpaperSelection.Solid -> store.select(choice.wallpaper)
+            is WallpaperSelection.Solid -> store.select(choice)
             // The known image is cached in the store: selecting it decodes nothing.
             WallpaperChoice.ImportedImage -> store.selectImage()
         }
