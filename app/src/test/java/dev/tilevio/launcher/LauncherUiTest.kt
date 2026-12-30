@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.os.Looper
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.ViewConfiguration
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
@@ -507,6 +508,30 @@ class LauncherUiTest {
     }
 
     @Test
+    fun keyPressedRightAfterHomeDoesNotBringTheDiscardedColorBack() {
+        storeSolidWallpaper(Green)
+        storeImageWallpaper(Color.RED)
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        openColorLevel()
+
+        composeRule.runOnUiThread {
+            sendHomeIntent()
+            // The sliders still have the focus until the next frame.
+            for (keyCode in listOf(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER)) {
+                composeRule.activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+                composeRule.activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+        assertEquals(Color.RED, wallpaperPixel())
+        assertEquals(Green, SharedPreferencesWallpaperStore(testApplication).savedColor)
+    }
+
+    @Test
     fun savedGreyKeepsItsHueAfterAnImageAndARestart() {
         storeSolidWallpaper(WallpaperSelection.Solid(hue = 218, saturation = 0, lightness = 50))
         storeImageWallpaper(Color.RED, store = SharedPreferencesWallpaperStore(testApplication))
@@ -568,6 +593,9 @@ class LauncherUiTest {
                 composeRule.onNodeWithText(name).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo],
             )
         }
+        // Without it, Android would announce a hue as a percentage of its range.
+        composeRule.onNodeWithText("Hue")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "218°"))
 
         composeRule.onNodeWithText("Lightness").performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> setProgress(150f) }
         composeRule.waitForIdle()

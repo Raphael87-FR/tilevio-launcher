@@ -70,6 +70,10 @@ internal class LauncherState(
         if (mode == LauncherMode.Tiles) mode = LauncherMode.Settings(SettingsLevel.Main)
     }
 
+    /** Whether the sliders have the remote. False as soon as they are left, even while they are still on screen. */
+    val isAdjustingColor: Boolean
+        get() = (mode as? LauncherMode.Settings)?.level == SettingsLevel.Color
+
     fun openSettingsLevel(level: SettingsLevel) {
         if (mode is LauncherMode.Settings) mode = LauncherMode.Settings(level)
     }

@@ -37,28 +37,33 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /**
- * The sliders that adjust the saved color. The Launcher previews the color live; it reaches the store
- * only through [onSave]. Whoever leaves this level ends the preview.
+ * The sliders that adjust [savedColor], as a draft that [onPreview] shows live and that only [onSave]
+ * stores. Whoever leaves this level ends the preview.
  */
 @Composable
-internal fun ColumnScope.ColorSettings(wallpaper: WallpaperState, onSave: (WallpaperSelection.Solid) -> Unit) {
-    var draft by remember { mutableStateOf(wallpaper.savedColor) }
+internal fun ColumnScope.ColorSettings(
+    savedColor: WallpaperSelection.Solid,
+    onPreview: (WallpaperSelection.Solid) -> Unit,
+    onSave: (WallpaperSelection.Solid) -> Unit,
+) {
+    var draft by remember { mutableStateOf(savedColor) }
     val hueFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         requestFocusNextFrame { hueFocusRequester }
     }
     // Runs once the Wallpaper level, just left, has ended its own preview, and before the next frame.
-    DisposableEffect(wallpaper) {
-        wallpaper.preview(draft)
+    DisposableEffect(Unit) {
+        onPreview(draft)
         onDispose { }
     }
     fun adjust(color: WallpaperSelection.Solid) {
         draft = color
-        wallpaper.preview(color)
+        onPreview(color)
     }
     SettingsList(modifier = Modifier.weight(1f)) {
         ColorComponent.entries.forEach { component ->
@@ -115,11 +120,14 @@ private enum class ColorComponent(val labelRes: Int, val valueRes: Int, val max:
      * Hue shows vivid colors, so that its track says something even for a grey.
      */
     fun track(color: WallpaperSelection.Solid): List<Color> = when (this) {
-        Hue -> (0..359).map { hue -> WallpaperSelection.Solid(hue, saturation = 100, lightness = 50) }
-        Saturation -> listOf(0, 100).map { saturation -> color.copy(saturation = saturation) }
-        Lightness -> listOf(0, 50, 100).map { lightness -> color.copy(lightness = lightness) }
-    }.map { step -> step.color }
+        Hue -> vividHues
+        Saturation -> listOf(0, 100).map { saturation -> color.copy(saturation = saturation).color }
+        Lightness -> listOf(0, 50, 100).map { lightness -> color.copy(lightness = lightness).color }
+    }
 }
+
+private val vividHues: List<Color> =
+    (0..359).map { hue -> WallpaperSelection.Solid(hue, saturation = 100, lightness = 50).color }
 
 /** A Settings row whose value Left and Right change by one; it keeps them at both ends too. OK saves the color. */
 @Composable
@@ -132,6 +140,7 @@ private fun ColorSlider(
     focusRequester: FocusRequester?,
 ) {
     val value = component.get(color)
+    val valueText = stringResource(component.valueRes, value)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -147,6 +156,8 @@ private fun ColorSlider(
             .semantics {
                 progressBarRangeInfo =
                     ProgressBarRangeInfo(value.toFloat(), 0f..component.max.toFloat(), steps = component.max - 1)
+                // Otherwise Android announces the share of the range, a wrong value for a hue.
+                stateDescription = valueText
                 setProgress { target ->
                     onSet(target.roundToInt())
                     true
@@ -163,7 +174,7 @@ private fun ColorSlider(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RowLabel(stringResource(component.labelRes))
-            RowValue(stringResource(component.valueRes, value))
+            RowValue(valueText)
         }
         SliderTrack(fraction = value.toFloat() / component.max, colors = component.track(color))
     }

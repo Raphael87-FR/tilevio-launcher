@@ -96,10 +96,14 @@ internal fun SettingsPanel(
                 onPickWallpaperImage = onPickWallpaperImage,
             )
             SettingsLevel.Color -> ColorSettings(
-                wallpaper = wallpaper,
+                savedColor = wallpaper.savedColor,
+                // Until the next frame, the sliders still get the keys pressed after Back or Home: ignore them.
+                onPreview = { color -> if (state.isAdjustingColor) wallpaper.preview(color) },
                 onSave = { color ->
-                    wallpaper.select(color)
-                    state.back()
+                    if (state.isAdjustingColor) {
+                        wallpaper.select(color)
+                        state.back()
+                    }
                 },
             )
             SettingsLevel.Apps -> AppsSettings(state, surface)
@@ -200,7 +204,8 @@ private fun ColumnScope.WallpaperSettings(
     }
     val image = wallpaper.importedImage
     val selection = wallpaper.selected
-    val initialSelection = remember { selection }
+    // Taken again once a stored image is known, which is no new selection.
+    val initialSelection = remember(selection == null) { selection }
     val focusedOption: WallpaperSelection? = when {
         // Back from the sliders, "Color" has the focus even over a selected image, until another one is imported.
         returnedFrom == SettingsLevel.Color && selection == initialSelection -> wallpaper.savedColor

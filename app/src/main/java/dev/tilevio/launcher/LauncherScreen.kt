@@ -92,8 +92,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     // Back and Home both leave the level that previews a Wallpaper: ending its preview now lets no frame show it
     // outside that level. From the sliders, Back returns to "Color", which previews the saved color.
     BackHandler {
-        val isAdjustingColor = (state.mode as? LauncherMode.Settings)?.level == SettingsLevel.Color
-        wallpaper.preview(wallpaper.savedColor.takeIf { isAdjustingColor })
+        wallpaper.preview(wallpaper.savedColor.takeIf { state.isAdjustingColor })
         state.back()
     }
     CloseOnNewIntent {
