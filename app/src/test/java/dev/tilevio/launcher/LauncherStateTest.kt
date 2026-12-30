@@ -200,7 +200,7 @@ class LauncherStateTest {
 
         state.commitMove()
         state.openSettings()
-        assertEquals(LauncherMode.Settings(SettingsLevel.Main()), state.mode)
+        assertEquals(LauncherMode.Settings(SettingsLevel.Main), state.mode)
     }
 
     @Test
@@ -211,7 +211,7 @@ class LauncherStateTest {
 
         state.openSettings()
         state.openTileMenu(alpha, anchor)
-        assertEquals(LauncherMode.Settings(SettingsLevel.Main()), state.mode)
+        assertEquals(LauncherMode.Settings(SettingsLevel.Main), state.mode)
 
         state.home()
         state.startMoveOf(alpha)
@@ -239,7 +239,7 @@ class LauncherStateTest {
 
         state.startMove()
         state.hide()
-        state.openSettingsLevel(SettingsLevel.Deeper.Apps)
+        state.openSettingsLevel(SettingsLevel.Apps)
 
         assertEquals(LauncherMode.Tiles, state.mode)
         assertEquals(emptyList<App>(), state.hiddenApps)
@@ -262,12 +262,12 @@ class LauncherStateTest {
     fun backLeavesADeeperSettingsLevelForTheMainOneThenForTheTiles() {
         val state = launcherState()
         state.openSettings()
-        state.openSettingsLevel(SettingsLevel.Deeper.Apps)
-        assertEquals(LauncherMode.Settings(SettingsLevel.Deeper.Apps), state.mode)
+        state.openSettingsLevel(SettingsLevel.Apps)
+        assertEquals(LauncherMode.Settings(SettingsLevel.Apps), state.mode)
 
         state.back()
         assertEquals(
-            LauncherMode.Settings(SettingsLevel.Main(returnedFrom = SettingsLevel.Deeper.Apps)),
+            LauncherMode.Settings(SettingsLevel.Main, returnedFrom = SettingsLevel.Apps),
             state.mode,
         )
         state.back()
@@ -276,7 +276,7 @@ class LauncherStateTest {
         assertEquals(LauncherMode.Tiles, state.mode)
 
         state.openSettings()
-        assertEquals(LauncherMode.Settings(SettingsLevel.Main()), state.mode)
+        assertEquals(LauncherMode.Settings(SettingsLevel.Main), state.mode)
     }
 
     @Test
@@ -291,6 +291,26 @@ class LauncherStateTest {
     }
 
     @Test
+    fun backLeavesTheColorLevelForTheWallpaperOne() {
+        val state = launcherState()
+        state.openSettings()
+        state.openSettingsLevel(SettingsLevel.Wallpaper)
+        state.openSettingsLevel(SettingsLevel.Color)
+
+        state.back()
+        assertEquals(
+            LauncherMode.Settings(SettingsLevel.Wallpaper, returnedFrom = SettingsLevel.Color),
+            state.mode,
+        )
+
+        state.back()
+        assertEquals(
+            LauncherMode.Settings(SettingsLevel.Main, returnedFrom = SettingsLevel.Wallpaper),
+            state.mode,
+        )
+    }
+
+    @Test
     fun homeGoesBackToTheTilesFromAnyMode() {
         launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
         val state = launcherState()
@@ -300,12 +320,12 @@ class LauncherStateTest {
         assertEquals(LauncherMode.Tiles, state.mode)
 
         state.openSettings()
-        state.openSettingsLevel(SettingsLevel.Deeper.Wallpaper)
+        state.openSettingsLevel(SettingsLevel.Wallpaper)
         state.home()
         assertEquals(LauncherMode.Tiles, state.mode)
 
         state.openSettings()
-        assertEquals(LauncherMode.Settings(SettingsLevel.Main()), state.mode)
+        assertEquals(LauncherMode.Settings(SettingsLevel.Main), state.mode)
         state.home()
         assertEquals(LauncherMode.Tiles, state.mode)
 

@@ -13,22 +13,17 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.withClip
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
-
-enum class Wallpaper(val id: String, val color: Color, val labelRes: Int) {
-    Charcoal("charcoal", Color(0xFF1A1A1A), R.string.wallpaper_charcoal),
-    InkBlue("ink_blue", Color(0xFF14223A), R.string.wallpaper_ink_blue),
-    ForestGreen("forest_green", Color(0xFF14291E), R.string.wallpaper_forest_green),
-    Aubergine("aubergine", Color(0xFF2B1830), R.string.wallpaper_aubergine),
-}
 
 /** The image types an import can decode: those [BitmapRegionDecoder] reads. */
 val wallpaperImageTypes = arrayOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif")
@@ -40,7 +35,17 @@ sealed interface WallpaperChoice {
 }
 
 sealed interface WallpaperSelection {
-    data class Solid(val wallpaper: Wallpaper) : WallpaperSelection, WallpaperChoice
+    /**
+     * An HSL color: [hue] in degrees from 0 to 359, [saturation] and [lightness] in percent.
+     * Kept as such rather than as RGB, in which a grey has no hue.
+     */
+    data class Solid(val hue: Int, val saturation: Int, val lightness: Int) : WallpaperSelection, WallpaperChoice {
+        companion object {
+            /** Charcoal, #1A1A1A. */
+            val Default = Solid(hue = 0, saturation = 0, lightness = 10)
+        }
+    }
+
     /** Derives the image's average color once: construct it off the main thread. */
     data class Image(val bitmap: Bitmap) : WallpaperSelection {
         val averageColor: Color = bitmap.averageColor()
@@ -57,9 +62,13 @@ val WallpaperSelection.choice: WallpaperChoice
 /** The color of [this] Wallpaper: its solid color, or the image's average color. */
 val WallpaperSelection.color: Color
     get() = when (this) {
-        is WallpaperSelection.Solid -> wallpaper.color
+        is WallpaperSelection.Solid -> Color.hsl(hue.toFloat(), saturation / 100f, lightness / 100f)
         is WallpaperSelection.Image -> averageColor
     }
+
+/** The color as the user reads it, such as #1A1A1A. */
+val WallpaperSelection.Solid.hexCode: String
+    get() = String.format(Locale.ROOT, "#%06X", color.toArgb() and 0xFFFFFF)
 
 /** The mean of the pixels' channels, read a row at a time. A decoded Wallpaper image is opaque. */
 private fun Bitmap.averageColor(): Color {
@@ -86,7 +95,10 @@ interface WallpaperStore {
     /** The selection when it is known without decoding an image, else null. Safe on the main thread. */
     val knownSelection: WallpaperSelection?
 
-    fun select(wallpaper: Wallpaper)
+    /** The last solid color selected, even while an image is. Never decodes an image: safe on the main thread. */
+    val savedColor: WallpaperSelection.Solid
+
+    fun select(color: WallpaperSelection.Solid)
 
     /** The last imported image, selected or not, or null when none was imported. May decode it. */
     val image: WallpaperSelection.Image?
@@ -140,10 +152,21 @@ class SharedPreferencesWallpaperStore(private val context: Context) : WallpaperS
     override val knownSelection: WallpaperSelection?
         get() = synchronized(lock) { cachedSelection } ?: readSolidSelection()
 
-    override fun select(wallpaper: Wallpaper) {
+    /** The default color until one is stored, whatever else [SELECTED] may hold. */
+    override val savedColor: WallpaperSelection.Solid
+        get() = synchronized(lock) {
+            val default = WallpaperSelection.Solid.Default
+            WallpaperSelection.Solid(
+                hue = preferences.getInt(HUE, default.hue),
+                saturation = preferences.getInt(SATURATION, default.saturation),
+                lightness = preferences.getInt(LIGHTNESS, default.lightness),
+            )
+        }
+
+    override fun select(color: WallpaperSelection.Solid) {
         synchronized(lock) {
             choiceCount++
-            update(WallpaperSelection.Solid(wallpaper))
+            update(color)
         }
     }
 
@@ -166,22 +189,15 @@ class SharedPreferencesWallpaperStore(private val context: Context) : WallpaperS
     private fun readSelection(): WallpaperSelection {
         return readSolidSelection()
             ?: readImage()
-            ?: WallpaperSelection.Solid(Wallpaper.Charcoal)
+            ?: savedColor
     }
 
     private fun readImage(): WallpaperSelection.Image? =
         BitmapFactory.decodeFile(imageFile.absolutePath)?.let(WallpaperSelection::Image)
 
     /** Null when an image is selected. */
-    private fun readSolidSelection(): WallpaperSelection.Solid? {
-        val id = preferences.getString("selected", null)
-        if (id == IMAGE_ID) {
-            return null
-        }
-        return WallpaperSelection.Solid(
-            Wallpaper.entries.firstOrNull { wallpaper -> wallpaper.id == id } ?: Wallpaper.Charcoal,
-        )
-    }
+    private fun readSolidSelection(): WallpaperSelection.Solid? =
+        savedColor.takeUnless { preferences.getString(SELECTED, null) == IMAGE_ID }
 
     override fun importImage(uri: Uri, width: Int, height: Int): WallpaperSelection.Image? {
         require(width > 0 && height > 0)
@@ -216,11 +232,16 @@ class SharedPreferencesWallpaperStore(private val context: Context) : WallpaperS
 
     /** Call with [lock] held. */
     private fun update(selection: WallpaperSelection) {
-        val id = when (selection) {
-            is WallpaperSelection.Solid -> selection.wallpaper.id
-            is WallpaperSelection.Image -> IMAGE_ID
+        val editor = preferences.edit()
+        when (selection) {
+            is WallpaperSelection.Solid -> editor
+                .putString(SELECTED, COLOR_ID)
+                .putInt(HUE, selection.hue)
+                .putInt(SATURATION, selection.saturation)
+                .putInt(LIGHTNESS, selection.lightness)
+            is WallpaperSelection.Image -> editor.putString(SELECTED, IMAGE_ID)
         }
-        preferences.edit().putString("selected", id).apply()
+        editor.apply()
         cachedSelection = selection
         if (selection is WallpaperSelection.Image) cachedImage = selection
         watchers.forEach { onChange -> onChange() }
@@ -316,7 +337,12 @@ class SharedPreferencesWallpaperStore(private val context: Context) : WallpaperS
     }
 
     private companion object {
+        const val SELECTED = "selected"
+        const val COLOR_ID = "color"
         const val IMAGE_ID = "image"
+        const val HUE = "hue"
+        const val SATURATION = "saturation"
+        const val LIGHTNESS = "lightness"
         const val JPEG_QUALITY = 90
         /** A strip decodes about the result's pixels divided by this. */
         const val STRIPS_PER_RESULT = 4

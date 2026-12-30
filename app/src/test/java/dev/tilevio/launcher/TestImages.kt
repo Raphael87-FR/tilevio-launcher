@@ -49,3 +49,9 @@ fun assertColorNear(expected: Int, actual: Int) {
     val near = listOf(24, 16, 8, 0).all { shift -> abs((expected shr shift and 0xFF) - (actual shr shift and 0xFF)) <= 4 }
     assertTrue("expected ${Integer.toHexString(expected)} but was ${Integer.toHexString(actual)}", near)
 }
+
+/** #142139. */
+val InkBlue = WallpaperSelection.Solid(hue = 218, saturation = 49, lightness = 15)
+
+/** #008000. */
+val Green = WallpaperSelection.Solid(hue = 120, saturation = 100, lightness = 25)

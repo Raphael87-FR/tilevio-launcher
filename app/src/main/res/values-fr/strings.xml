@@ -22,10 +22,13 @@
     <string name="set_default_home">Définir Tilevio comme écran d’accueil par défaut</string>
     <string name="default_home_failure">Impossible d’ouvrir les paramètres de l’écran d’accueil par défaut.</string>
     <string name="wallpaper">Fond d’écran</string>
-    <string name="wallpaper_charcoal">Anthracite</string>
-    <string name="wallpaper_ink_blue">Bleu encre</string>
-    <string name="wallpaper_forest_green">Vert forêt</string>
-    <string name="wallpaper_aubergine">Aubergine</string>
+    <string name="wallpaper_color">Couleur</string>
+    <string name="wallpaper_hue">Teinte</string>
+    <string name="wallpaper_saturation">Saturation</string>
+    <string name="wallpaper_lightness">Luminosité</string>
+    <string name="degrees">%1$d°</string>
+    <string name="percent">%1$d\u00A0%%</string>
+    <string name="wallpaper_color_hint">L’accueil montre l’aperçu. OK pour enregistrer, Retour pour annuler.</string>
     <string name="wallpaper_custom_image">Image personnelle</string>
     <string name="import_wallpaper_image">Importer une image…</string>
     <string name="change_wallpaper_image">Changer d’image…</string>

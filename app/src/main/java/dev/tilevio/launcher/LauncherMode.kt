@@ -13,20 +13,16 @@ internal sealed interface LauncherMode {
     /** The place of an App's Tile. [order] is the Launcher order so far, stored only when the move is committed. */
     data class Move(val appKey: String, val order: List<String>) : LauncherMode
 
-    data class Settings(val level: SettingsLevel) : LauncherMode
+    /** Settings at [level]. [returnedFrom] is the deeper level that Back, or a saved color, just left, if any. */
+    data class Settings(val level: SettingsLevel, val returnedFrom: SettingsLevel? = null) : LauncherMode
 }
 
-internal sealed interface SettingsLevel {
-    val titleRes: Int
+/** The levels of Settings. Back leaves a level for its [parent], or closes Settings from the main one. */
+internal enum class SettingsLevel(val titleRes: Int, val parent: SettingsLevel?) {
+    Main(R.string.settings, parent = null),
+    Wallpaper(R.string.wallpaper, parent = Main),
+    Apps(R.string.apps, parent = Main),
 
-    /** The level that Settings opens on. [returnedFrom] is the deeper level that Back just left, if any. */
-    data class Main(val returnedFrom: Deeper? = null) : SettingsLevel {
-        override val titleRes get() = R.string.settings
-    }
-
-    /** The levels opened from the main one. */
-    enum class Deeper(override val titleRes: Int) : SettingsLevel {
-        Wallpaper(R.string.wallpaper),
-        Apps(R.string.apps),
-    }
+    /** The sliders of the solid Wallpaper. */
+    Color(R.string.wallpaper_color, parent = Wallpaper),
 }

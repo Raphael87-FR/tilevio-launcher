@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.os.Looper
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.ViewConfiguration
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
@@ -34,6 +35,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.core.graphics.ColorUtils
@@ -43,6 +45,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.time.Duration
 import java.util.Calendar
 import java.util.concurrent.Executor
+import kotlin.math.abs
 import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -68,6 +71,14 @@ class LauncherUiTest {
     private companion object {
         const val MOVE_HINT = "Arrows to move, OK to confirm, Back to cancel"
         const val DARK_FOREGROUND = 0xFF171717.toInt()
+        val black = WallpaperSelection.Solid(hue = 0, saturation = 0, lightness = 0)
+
+        /** White, yellow and a mid-tone. */
+        val lightColors = listOf(
+            WallpaperSelection.Solid(hue = 0, saturation = 0, lightness = 100),
+            WallpaperSelection.Solid(hue = 60, saturation = 100, lightness = 50),
+            WallpaperSelection.Solid(hue = 0, saturation = 0, lightness = 50),
+        )
         const val EMPTY_CATALOG = "No apps available to open. Install an app and return to Tilevio."
     }
 
@@ -144,53 +155,62 @@ class LauncherUiTest {
     fun wallpaperLevelListsTheChoicesInOrderAndOpensOnTheCurrentOne() {
         launchLauncher()
         openSettings()
-        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Charcoal"))
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("#1A1A1A"))
 
         openWallpaperLevel()
 
         composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertDoesNotExist()
-        val rows = listOf("Charcoal", "Ink blue", "Forest green", "Aubergine", "Import an image…").map { label ->
-            composeRule.onNodeWithText(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        }
-        assertTrue(rows.zipWithNext().all { (upper, lower) -> upper.bottom <= lower.top })
-        composeRule.onNodeWithText("Charcoal").assertIsFocused().assertIsSelected()
-        composeRule.onNodeWithText("Ink blue").assertIsNotSelected()
+        assertDisplayedInOrder("Color", "Import an image…")
+        composeRule.onNodeWithText("Color").assertIsFocused().assertIsSelected().assert(hasText("#1A1A1A"))
         composeRule.onNodeWithText("Custom image").assertDoesNotExist()
         composeRule.onNodeWithText("Change image…").assertDoesNotExist()
+
+        storeImageWallpaper(Color.RED)
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+
+        assertDisplayedInOrder("Color", "Custom image", "Change image…")
+        composeRule.onNodeWithText("Color").assertIsNotSelected().assert(hasText("#1A1A1A"))
+        composeRule.onNodeWithText("Custom image").assertIsFocused().assertIsSelected()
     }
 
     @Test
     fun focusingAWallpaperPreviewsItAndBackShowsTheSelectedOneAgain() {
+        storeSolidWallpaper(Green)
+        storeImageWallpaper(Color.RED)
         launchLauncher()
         openSettings()
         openWallpaperLevel()
-        val charcoalBehindPanel = wallpaperPixel()
+        val imageBehindPanel = wallpaperPixel()
 
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        press(Key.DirectionUp)
 
-        composeRule.onNodeWithText("Ink blue").assertIsFocused().assertIsNotSelected()
-        composeRule.onNodeWithText("Charcoal").assertIsSelected()
-        assertTrue(isDimmedColor(wallpaperPixel(), 0xFF14223A.toInt()))
+        composeRule.onNodeWithText("Color").assertIsFocused().assertIsNotSelected()
+        composeRule.onNodeWithText("Custom image").assertIsSelected()
+        assertTrue(isDimmedColor(wallpaperPixel(), 0xFF008000.toInt()))
         pressBack()
-        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Charcoal"))
-        assertEquals(charcoalBehindPanel, wallpaperPixel())
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Custom image"))
+        assertEquals(imageBehindPanel, wallpaperPixel())
         pressBack()
-        assertEquals(0xFF1A1A1A.toInt(), wallpaperPixel())
+        assertEquals(Color.RED, wallpaperPixel())
     }
 
     @Test
     fun settingsPanelIsTintedWithTheWallpaperOnScreen() {
+        storeSolidWallpaper(InkBlue)
+        storeImageWallpaper(0xFF1A1A1A.toInt())
         launchLauncher()
         openSettings()
         // Charcoal #1A1A1A with 8% white.
         assertColorNear(0xFF2C2C2C.toInt(), panelPixel())
         openWallpaperLevel()
 
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        press(Key.DirectionUp)
 
-        composeRule.onNodeWithText("Ink blue").assertIsFocused()
-        // Ink blue #14223A with 8% white.
-        assertColorNear(0xFF27344A.toInt(), panelPixel())
+        composeRule.onNodeWithText("Color").assertIsFocused()
+        // Ink blue #142139 with 8% white.
+        assertColorNear(0xFF273349.toInt(), panelPixel())
         pressBack()
         assertColorNear(0xFF2C2C2C.toInt(), panelPixel())
     }
@@ -206,8 +226,16 @@ class LauncherUiTest {
             launchLauncher()
             assertHeaderAndMessageColor(DARK_FOREGROUND)
         }
+        for (light in lightColors) {
+            storeSolidWallpaper(light)
+            launchLauncher()
+            assertHeaderAndMessageColor(DARK_FOREGROUND)
+        }
 
         storeImageWallpaper(Color.BLACK)
+        launchLauncher()
+        assertHeaderAndMessageColor(Color.WHITE)
+        storeSolidWallpaper(black)
         launchLauncher()
         assertHeaderAndMessageColor(Color.WHITE)
     }
@@ -242,7 +270,7 @@ class LauncherUiTest {
         // The scrim dims the Launcher: the message is compared with the Wallpaper around it.
         assertTrue(emptyMessagePixels().minOf(::brightness) < brightness(wallpaperPixel()))
 
-        composeRule.onNodeWithText("Charcoal").requestFocus()
+        composeRule.onNodeWithText("Color").requestFocus()
         composeRule.waitForIdle()
 
         assertTrue(emptyMessagePixels().maxOf(::brightness) > brightness(wallpaperPixel()))
@@ -271,8 +299,11 @@ class LauncherUiTest {
     @Config(qualifiers = "+en")
     fun panelAndTileMenuStayDarkEnoughForTheirTextOnALightWallpaper() {
         testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
-        for (light in listOf(Color.WHITE, Color.YELLOW, 0xFF808080.toInt())) {
-            storeImageWallpaper(light)
+        val lightWallpapers: List<() -> Unit> =
+            listOf(Color.WHITE, Color.YELLOW, 0xFF808080.toInt()).map { light -> { storeImageWallpaper(light) } } +
+                (lightColors + black).map { color -> { storeSolidWallpaper(color) } }
+        for (storeWallpaper in lightWallpapers) {
+            storeWallpaper()
             launchLauncher()
             openSettings()
             assertTextIsLegible(panelPixel(), focusedRowPixel("Wallpaper"))
@@ -303,40 +334,314 @@ class LauncherUiTest {
 
     @Test
     fun leavingTheWallpaperLevelDoesNotShowThePreviewForAFrame() {
+        storeImageWallpaper(Color.RED)
         launchLauncher()
         openSettings()
         openWallpaperLevel()
-        val charcoalBehindPanel = wallpaperPixel()
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
-        composeRule.onNodeWithText("Ink blue").assertIsFocused()
-        composeRule.mainClock.autoAdvance = false
+        val imageBehindPanel = wallpaperPixel()
+        press(Key.DirectionUp)
+        composeRule.onNodeWithText("Color").assertIsFocused()
 
-        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
-        shadowOf(Looper.getMainLooper()).idle()
-        composeRule.mainClock.advanceTimeByFrame()
+        showOneFrameAfter { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
 
         composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed()
-        assertEquals(charcoalBehindPanel, wallpaperPixel())
+        assertEquals(imageBehindPanel, wallpaperPixel())
     }
 
     @Test
     fun homeClosesTheWallpaperLevelAndShowsTheSelectedWallpaper() {
+        storeImageWallpaper(Color.RED)
         launchLauncher()
         openSettings()
         openWallpaperLevel()
-        composeRule.onRoot().performKeyInput {
-            pressKey(Key.DirectionDown)
-            pressKey(Key.DirectionDown)
-        }
-        composeRule.onNodeWithText("Forest green").assertIsFocused()
+        press(Key.DirectionUp)
+        composeRule.onNodeWithText("Color").assertIsFocused()
 
         pressHome()
 
-        composeRule.onNodeWithText("Forest green").assertDoesNotExist()
+        composeRule.onNodeWithText("Color").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
-        assertEquals(0xFF1A1A1A.toInt(), wallpaperPixel())
+        assertEquals(Color.RED, wallpaperPixel())
         openSettings()
-        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Charcoal"))
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Custom image"))
+    }
+
+    @Test
+    fun colorLevelOpensOnHueWithTheSavedColor() {
+        storeSolidWallpaper(InkBlue)
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+
+        openColorLevel()
+
+        composeRule.onNodeWithText("Hue").assertIsFocused().assert(hasText("218°"))
+        composeRule.onNodeWithText("Saturation").assert(hasText("49%"))
+        composeRule.onNodeWithText("Lightness").assert(hasText("15%"))
+        assertDisplayedInOrder("Wallpaper", "Color", "Hue", "Saturation", "Lightness", "#142139")
+        assertTrue(isDimmedColor(wallpaperPixel(), 0xFF142139.toInt()))
+    }
+
+    @Test
+    fun leftAndRightChangeTheFocusedSliderByOneAndPreviewTheColorWithoutStoringIt() {
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        openColorLevel()
+        val charcoalBehindPanel = wallpaperPixel()
+
+        press(Key.DirectionRight)
+        composeRule.onNodeWithText("Hue").assertIsFocused().assert(hasText("1°"))
+        press(Key.DirectionDown)
+        composeRule.onNodeWithText("Saturation").assertIsFocused()
+        press(Key.DirectionDown)
+        press(Key.DirectionRight, times = 2)
+        composeRule.onNodeWithText("Lightness").assertIsFocused().assert(hasText("12%"))
+        press(Key.DirectionLeft)
+
+        composeRule.onNodeWithText("Lightness").assertIsFocused().assert(hasText("11%"))
+        composeRule.onNodeWithText("#1C1C1C").assertIsDisplayed()
+        assertTrue(brightness(wallpaperPixel()) > brightness(charcoalBehindPanel))
+        // Charcoal #1C1C1C with 8% white.
+        assertColorNear(0xFF2E2E2E.toInt(), panelPixel())
+        assertEquals(WallpaperSelection.Solid.Default, SharedPreferencesWallpaperStore(testApplication).savedColor)
+    }
+
+    @Test
+    fun slidersStopAtBothEndsAndKeepTheFocus() {
+        storeSolidWallpaper(WallpaperSelection.Solid(hue = 358, saturation = 1, lightness = 99))
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        openColorLevel()
+
+        press(Key.DirectionRight, times = 3)
+        composeRule.onNodeWithText("Hue").assertIsFocused().assert(hasText("359°"))
+        press(Key.DirectionDown)
+        press(Key.DirectionLeft, times = 3)
+        composeRule.onNodeWithText("Saturation").assertIsFocused().assert(hasText("0%"))
+        press(Key.DirectionDown)
+        press(Key.DirectionRight, times = 3)
+        composeRule.onNodeWithText("Lightness").assertIsFocused().assert(hasText("100%"))
+        composeRule.onNodeWithText("#FFFFFF").assertIsDisplayed()
+    }
+
+    @Test
+    fun okOnAnySliderSavesTheWholeColorAndReturnsToColor() {
+        // Each color moves every slider by one from the previous one, starting from Charcoal.
+        val expected = listOf(
+            WallpaperSelection.Solid(hue = 1, saturation = 1, lightness = 11),
+            WallpaperSelection.Solid(hue = 2, saturation = 2, lightness = 12),
+            WallpaperSelection.Solid(hue = 3, saturation = 3, lightness = 13),
+        )
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        for ((color, upPresses) in expected.zip(listOf(0, 1, 2))) {
+            openColorLevel()
+            press(Key.DirectionRight)
+            press(Key.DirectionDown)
+            press(Key.DirectionRight)
+            press(Key.DirectionDown)
+            press(Key.DirectionRight)
+            press(Key.DirectionUp, times = upPresses)
+
+            press(Key.DirectionCenter)
+
+            composeRule.onNodeWithText("Color").assertIsFocused().assertIsSelected()
+            composeRule.onNodeWithText("Hue").assertDoesNotExist()
+            assertEquals(color, SharedPreferencesWallpaperStore(testApplication).selection)
+        }
+        pressBack()
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("#222020"))
+        pressBack()
+        assertEquals(0xFF222020.toInt(), wallpaperPixel())
+    }
+
+    @Test
+    fun backDiscardsTheColorWithoutShowingItForAFrame() {
+        storeSolidWallpaper(Green)
+        for (selectImage in listOf(false, true)) {
+            if (selectImage) storeImageWallpaper(Color.RED)
+            launchLauncher()
+            openSettings()
+            openWallpaperLevel()
+            composeRule.onNodeWithText("Color").requestFocus()
+            composeRule.waitForIdle()
+            val savedColorBehindPanel = wallpaperPixel()
+            openColorLevel()
+            press(Key.DirectionRight, times = 5)
+            assertTrue(savedColorBehindPanel != wallpaperPixel())
+
+            showOneFrameAfter { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+
+            composeRule.onNodeWithText("Hue").assertDoesNotExist()
+            assertEquals(savedColorBehindPanel, wallpaperPixel())
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("Color").assertIsFocused().assert(hasText("#008000"))
+            assertEquals(savedColorBehindPanel, wallpaperPixel())
+            assertEquals(Green, SharedPreferencesWallpaperStore(testApplication).savedColor)
+        }
+        closeSettingsFromWallpaper()
+        assertEquals(Color.RED, wallpaperPixel())
+    }
+
+    @Test
+    fun homeDiscardsTheColorWithoutShowingItForAFrame() {
+        storeSolidWallpaper(Green)
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        openColorLevel()
+        press(Key.DirectionRight, times = 5)
+
+        showOneFrameAfter { sendHomeIntent() }
+
+        composeRule.onNodeWithText("Hue").assertDoesNotExist()
+        assertEquals(0xFF008000.toInt(), wallpaperPixel())
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+        assertEquals(0xFF008000.toInt(), wallpaperPixel())
+        assertEquals(Green, SharedPreferencesWallpaperStore(testApplication).savedColor)
+    }
+
+    @Test
+    fun keyPressedRightAfterHomeDoesNotBringTheDiscardedColorBack() {
+        storeSolidWallpaper(Green)
+        storeImageWallpaper(Color.RED)
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        openColorLevel()
+
+        composeRule.runOnUiThread {
+            sendHomeIntent()
+            // The sliders still have the focus until the next frame.
+            for (keyCode in listOf(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER)) {
+                composeRule.activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+                composeRule.activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+        assertEquals(Color.RED, wallpaperPixel())
+        assertEquals(Green, SharedPreferencesWallpaperStore(testApplication).savedColor)
+    }
+
+    @Test
+    fun savedGreyKeepsItsHueAfterAnImageAndARestart() {
+        storeSolidWallpaper(WallpaperSelection.Solid(hue = 218, saturation = 0, lightness = 50))
+        storeImageWallpaper(Color.RED, store = SharedPreferencesWallpaperStore(testApplication))
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        composeRule.onNodeWithText("Color").assert(hasText("#808080"))
+
+        openColorLevel()
+
+        composeRule.onNodeWithText("Hue").assertIsFocused().assert(hasText("218°"))
+    }
+
+    @Test
+    fun colorSavedDuringAnImageImportWins() {
+        val document = registerTestImage(testApplication, "content://example/wallpaper", solidImage(4, 4, Color.RED))
+        val pendingIo = ArrayDeque<Runnable>()
+        testApplication.ioDispatcher = Executor { pendingIo.addLast(it) }.asCoroutineDispatcher()
+        launchLauncher()
+        openSettings()
+        val picker = openImagePicker()
+        composeRule.runOnUiThread { while (pendingIo.isNotEmpty()) pendingIo.removeFirst().run() }
+        completeImageSelection(picker, document.uri)
+        openColorLevel()
+        // The import is under way in the store when the color is saved.
+        document.onOpen = {
+            document.onOpen = {}
+            press(Key.DirectionCenter)
+        }
+        press(Key.DirectionDown)
+        press(Key.DirectionRight)
+
+        while (pendingIo.isNotEmpty()) pendingIo.removeFirst().run()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Color").assertIsFocused().assertIsSelected()
+        composeRule.onNodeWithText("Custom image").assertDoesNotExist()
+        assertEquals(
+            WallpaperSelection.Solid(hue = 0, saturation = 1, lightness = 10),
+            SharedPreferencesWallpaperStore(testApplication).selection,
+        )
+    }
+
+    @Test
+    fun slidersExposeTheirNameValueAndRangeAndCanBeSetByAccessibilityServices() {
+        storeSolidWallpaper(InkBlue)
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        openColorLevel()
+        for ((name, range) in listOf(
+            "Hue" to ProgressBarRangeInfo(218f, 0f..359f, steps = 358),
+            "Saturation" to ProgressBarRangeInfo(49f, 0f..100f, steps = 99),
+            "Lightness" to ProgressBarRangeInfo(15f, 0f..100f, steps = 99),
+        )) {
+            assertEquals(
+                name,
+                range,
+                composeRule.onNodeWithText(name).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo],
+            )
+        }
+        // Without it, Android would announce a hue as a percentage of its range.
+        composeRule.onNodeWithText("Hue")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "218°"))
+
+        composeRule.onNodeWithText("Lightness").performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> setProgress(150f) }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Lightness").assert(hasText("100%"))
+        composeRule.onNodeWithText("#FFFFFF").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun launcherAndPanelStayLegibleWhileLightnessIsAdjusted() {
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        openColorLevel()
+        // The scrim dims the Launcher: the message is compared with the Wallpaper around it.
+        assertTrue(emptyMessagePixels().maxOf(::brightness) > brightness(wallpaperPixel()))
+
+        composeRule.onNodeWithText("Lightness").requestFocus()
+            .performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> setProgress(100f) }
+        composeRule.waitForIdle()
+
+        assertTrue(emptyMessagePixels().minOf(::brightness) < brightness(wallpaperPixel()))
+        assertTextIsLegible(panelPixel(), focusedRowPixel("Lightness"))
+    }
+
+    @Test
+    fun sliderTracksShowTheColorsTheyLeadTo() {
+        storeSolidWallpaper(Green)
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        openColorLevel()
+
+        // Thumbs stand at a third of Hue, the end of Saturation and a quarter of Lightness.
+        val hue = trackPixels("Hue")
+        for (color in listOf(Color.RED, Color.YELLOW, Color.CYAN, Color.BLUE, Color.MAGENTA)) {
+            assertTrue(Integer.toHexString(color), hue.any { pixel -> isNear(color, pixel) })
+        }
+        val saturation = trackPixels("Saturation")
+        assertTrue(saturation.any { pixel -> isNear(0xFF404040.toInt(), pixel) })
+        assertTrue(saturation.any { pixel -> isNear(0xFF206020.toInt(), pixel) })
+        val lightness = trackPixels("Lightness")
+        for (color in listOf(Color.BLACK, Color.GREEN, Color.WHITE)) {
+            assertTrue(Integer.toHexString(color), lightness.any { pixel -> isNear(color, pixel) })
+        }
     }
 
     @Test
@@ -352,11 +657,11 @@ class LauncherUiTest {
             picker.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList(),
         )
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
-        composeRule.onNodeWithText("Aubergine").assertIsFocused()
+        composeRule.onNodeWithText("Color").assertIsFocused()
         completeSuccessfulImageSelection(picker, document)
 
         composeRule.onNodeWithText("Custom image").assertIsSelected().assertIsFocused()
-        composeRule.onNodeWithText("Aubergine").assertIsNotSelected()
+        composeRule.onNodeWithText("Color").assertIsNotSelected()
         composeRule.onNodeWithText("Change image…").assertIsDisplayed()
         // Red, darkened until white text is legible on a focused row, with 8% white.
         assertColorNear(0xFFBD1414.toInt(), panelPixel())
@@ -426,23 +731,21 @@ class LauncherUiTest {
     @Test
     fun invalidImageShowsErrorAndPreservesPreviousWallpaper() {
         val document = registerInvalidImage(testApplication, "content://example/invalid")
+        storeSolidWallpaper(InkBlue)
         launchLauncher()
         openSettings()
         openWallpaperLevel()
-        composeRule.onNodeWithText("Ink blue").requestFocus()
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-        composeRule.waitForIdle()
         val inkBlueBehindPanel = wallpaperPixel()
 
         completeImageSelection(openImagePicker(), document.uri)
 
         assertWallpaperImportFailure()
-        composeRule.onNodeWithText("Ink blue").assertIsSelected()
+        composeRule.onNodeWithText("Color").assertIsSelected()
         composeRule.onNodeWithText("Custom image").assertDoesNotExist()
         composeRule.onNodeWithText("Import an image…").assertIsFocused()
         assertEquals(inkBlueBehindPanel, wallpaperPixel())
         closeSettingsFromWallpaper()
-        assertEquals(0xFF14223A.toInt(), wallpaperPixel())
+        assertEquals(0xFF142139.toInt(), wallpaperPixel())
     }
 
     @Test
@@ -451,15 +754,15 @@ class LauncherUiTest {
         launchLauncher()
         openSettings()
         completeSuccessfulImageSelection(openImagePicker(), document)
-        composeRule.onNodeWithText("Forest green").requestFocus()
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        openColorLevel()
+        press(Key.DirectionCenter)
         closeSettingsFromWallpaper()
         composeRule.activity.recreate()
-        awaitWallpaperPixel(0xFF14291E.toInt())
+        awaitWallpaperPixel(0xFF1A1A1A.toInt())
         openSettings()
         openWallpaperLevel()
 
-        composeRule.onNodeWithText("Forest green").assertIsFocused().assertIsSelected()
+        composeRule.onNodeWithText("Color").assertIsFocused().assertIsSelected()
         composeRule.onNodeWithText("Change image…").assertIsDisplayed()
         composeRule.onNodeWithText("Custom image").assertIsNotSelected().requestFocus()
         composeRule.waitForIdle()
@@ -499,43 +802,6 @@ class LauncherUiTest {
             Color.GREEN,
             wallpaperPixel(x = composeRule.activity.window.decorView.width - 1 - inset),
         )
-    }
-
-    @Test
-    fun selectingWallpaperAppliesImmediatelyWithoutSave() {
-        launchLauncher()
-        openSettings()
-        openWallpaperLevel()
-
-        composeRule.onNodeWithText("Ink blue").requestFocus()
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-
-        composeRule.onNodeWithText("Ink blue").assertIsSelected().assertIsFocused()
-        composeRule.onNodeWithText("Charcoal").assertIsNotSelected()
-        assertTrue(isDimmedColor(wallpaperPixel(), 0xFF14223A.toInt()))
-        composeRule.onNodeWithText("Save").assertDoesNotExist()
-        pressBack()
-        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Ink blue"))
-        assertTrue(isDimmedColor(wallpaperPixel(), 0xFF14223A.toInt()))
-        pressBack()
-        assertEquals(0xFF14223A.toInt(), wallpaperPixel())
-    }
-
-    @Test
-    fun selectedWallpaperSurvivesActivityRecreation() {
-        launchLauncher()
-        openSettings()
-        openWallpaperLevel()
-        composeRule.onNodeWithText("Aubergine").requestFocus()
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-
-        composeRule.activity.recreate()
-
-        awaitWallpaperPixel(0xFF2B1830.toInt())
-        openSettings()
-        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Aubergine"))
-        openWallpaperLevel()
-        composeRule.onNodeWithText("Aubergine").assertIsSelected().assertIsFocused()
     }
 
     @Test
@@ -622,7 +888,7 @@ class LauncherUiTest {
         launchLauncher()
         openSettings()
 
-        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Charcoal"))
+        composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("#1A1A1A"))
         composeRule.onNodeWithText("Set Tilevio as default home").assertDoesNotExist()
         composeRule.onNodeWithText("Default home active").assertDoesNotExist()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
@@ -792,7 +1058,7 @@ class LauncherUiTest {
             pressKey(Key.DirectionCenter)
         }
 
-        composeRule.onNodeWithText("Charcoal").assertIsFocused()
+        composeRule.onNodeWithText("Color").assertIsFocused()
         tile.assertIsNotFocused()
         gear.assertIsNotFocused()
         assertEquals(emptyList<App>(), testApplication.appLauncher.launchedApps)
@@ -1475,7 +1741,7 @@ class LauncherUiTest {
             .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 
         val lineHeight = bounds("Paramètres de la TV").height
-        for ((label, value) in listOf("Fond d’écran" to "Anthracite", "Applications" to "6 applications masquées")) {
+        for ((label, value) in listOf("Fond d’écran" to "#1A1A1A", "Applications" to "6 applications masquées")) {
             val title = bounds(label)
             assertEquals(label, lineHeight, title.height, 1f)
             assertTrue(value, bounds(value).top >= title.bottom)
@@ -1492,17 +1758,20 @@ class LauncherUiTest {
 
         composeRule.onNodeWithContentDescription("Paramètres").requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-        composeRule.onNodeWithText("Fond d’écran").assertIsDisplayed().assert(hasText("Anthracite"))
+        composeRule.onNodeWithText("Fond d’écran").assertIsDisplayed().assert(hasText("#1A1A1A"))
         composeRule.onNodeWithText("Applications").assert(hasText("Toutes visibles"))
         composeRule.onNodeWithText("Définir Tilevio comme écran d’accueil par défaut").assertExists()
         composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed()
         openWallpaperLevel("Fond d’écran")
         composeRule.onNodeWithText("Paramètres").assertIsDisplayed()
-        composeRule.onNodeWithText("Anthracite").assertIsFocused()
-        for (label in listOf("Bleu encre", "Vert forêt", "Aubergine")) {
-            composeRule.onNodeWithText(label).assertIsDisplayed()
-        }
+        composeRule.onNodeWithText("Couleur").assertIsFocused()
         composeRule.onNodeWithText("L’accueil montre l’aperçu. OK pour valider.").assertIsDisplayed()
+        openColorLevel("Couleur")
+        composeRule.onNodeWithText("Teinte").assertIsFocused().assert(hasText("0°"))
+        composeRule.onNodeWithText("Saturation").assert(hasText("0\u00A0%"))
+        composeRule.onNodeWithText("Luminosité").assert(hasText("10\u00A0%"))
+        composeRule.onNodeWithText("L’accueil montre l’aperçu. OK pour enregistrer, Retour pour annuler.").assertIsDisplayed()
+        pressBack()
         composeRule.onNodeWithText("Importer une image…").requestFocus()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         completeImageSelection(
@@ -1785,6 +2054,32 @@ class LauncherUiTest {
         composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertDoesNotExist()
     }
 
+    /** Opens the sliders from the Wallpaper level. */
+    private fun openColorLevel(entryLabel: String = "Color") {
+        composeRule.onNodeWithText(entryLabel).requestFocus().assertIsFocused()
+        press(Key.DirectionCenter)
+    }
+
+    private fun press(key: Key, times: Int = 1) {
+        composeRule.onRoot().performKeyInput { repeat(times) { pressKey(key) } }
+        composeRule.waitForIdle()
+    }
+
+    private fun assertDisplayedInOrder(vararg texts: String) {
+        val bounds = texts.map { text ->
+            composeRule.onNodeWithText(text).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        }
+        assertTrue(bounds.zipWithNext().all { (upper, lower) -> upper.bottom <= lower.top })
+    }
+
+    /** Runs [action], then shows a single frame and leaves the clock stopped. */
+    private fun showOneFrameAfter(action: () -> Unit) {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread(action)
+        shadowOf(Looper.getMainLooper()).idle()
+        composeRule.mainClock.advanceTimeByFrame()
+    }
+
     private fun closeSettingsFromWallpaper() {
         pressBack()
         pressBack()
@@ -1792,13 +2087,16 @@ class LauncherUiTest {
     }
 
     private fun pressHome() {
-        composeRule.runOnUiThread {
-            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(
-                composeRule.activity,
-                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
-            )
-        }
+        composeRule.runOnUiThread(::sendHomeIntent)
         composeRule.waitForIdle()
+    }
+
+    /** Call it on the UI thread. */
+    private fun sendHomeIntent() {
+        InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(
+            composeRule.activity,
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+        )
     }
 
     private fun openApps(entryLabel: String = "Apps") {
@@ -1963,6 +2261,10 @@ class LauncherUiTest {
         windowBitmap().getPixel(x, y)
     }
 
+    private fun storeSolidWallpaper(color: WallpaperSelection.Solid) {
+        testApplication.launcherDependencies.wallpaperStore.select(color)
+    }
+
     /** Selects a [color] image as the Wallpaper. Another [store] than the Launcher's leaves it to be decoded at launch. */
     private fun storeImageWallpaper(
         color: Int,
@@ -2011,6 +2313,15 @@ class LauncherUiTest {
             assertTrue("secondary on $name: $secondary", secondary >= 3.0)
         }
     }
+
+    /** The pixels along the track of the slider labelled [name], whose center line is 8dp above its bottom padding. */
+    private fun trackPixels(name: String): List<Int> {
+        val slider = composeRule.onNodeWithText(name).fetchSemanticsNode().boundsInRoot
+        return pixelsIn(Rect(slider.left, slider.bottom - 16f, slider.right, slider.bottom - 15f))
+    }
+
+    private fun isNear(expected: Int, actual: Int): Boolean =
+        listOf(Color::red, Color::green, Color::blue).all { channel -> abs(channel(expected) - channel(actual)) <= 6 }
 
     /** The top-right corner of the Settings panel, above its heading. */
     private fun panelPixel(): Int = wallpaperPixel(x = composeRule.activity.window.decorView.width - 1)

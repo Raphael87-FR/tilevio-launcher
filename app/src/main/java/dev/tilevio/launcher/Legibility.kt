@@ -7,7 +7,7 @@ import androidx.core.graphics.ColorUtils
 
 /** The color this Wallpaper counts as when something must stay legible on it: the default one until it is known. */
 private val WallpaperSelection?.legibilityColor: Color
-    get() = this?.color ?: Wallpaper.Charcoal.color
+    get() = this?.color ?: WallpaperSelection.Solid.Default.color
 
 /** What Tilevio draws directly on [wallpaper]: white or anthracite, whichever has the higher contrast with it. */
 internal fun wallpaperForeground(wallpaper: WallpaperSelection?): Color =
