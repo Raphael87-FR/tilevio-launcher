@@ -49,9 +49,8 @@ Commit messages are short, descriptive and in English, following
 Common types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`,
 `ci`, `chore`, `revert`.
 
-A commit that implements an issue uses the form
-`implement closed #<n>: <description>`, with `closed` right after
-`implement`, so that GitHub closes the issue.
+The commit that finishes an issue has `Closes #<n>` in its body, so that GitHub
+closes the issue. Earlier commits for that issue end their subject with `(#<n>)`.
 
 ## Tracking work
 

@@ -27,4 +27,3 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents
 ### Commit messages
 
 Write commit messages in English, using scoped Conventional Commits subjects such as `feat(home): ...`, `fix(quiz): ...`, and `chore(build): ...`.
-In commit messages, place `closed` immediately after `implement`.
