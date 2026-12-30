@@ -121,7 +121,7 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - The level opens focused on the selected Wallpaper. Focusing a choice previews it behind the Tiles; OK selects and stores it; leaving the level without OK shows the selected Wallpaper again. A successful import selects the image.
 - Do not bundle or impose the landscape from the visual reference.
 - Keep essential text and focus indicators legible over the Wallpaper on screen, previewed or selected: what is drawn directly on it takes `foreground-on-wallpaper`.
-- On the Settings panel and the Tile Menu, focused row included, white text reaches a contrast of 4.5:1 and `settings-secondary-text` 3:1. Surfaces that already pass keep the plain tint.
+- On the Settings panel and the Tile Menu, focused row included, white text reaches a contrast of 4.5:1 and `settings-secondary-text` 3:1. Surfaces that already pass keep the plain tint. The dimmed content of Hidden App rows is exempt: it is pale on purpose, and "Hidden" and the switch also tell the state.
 
 ### Apps
 
