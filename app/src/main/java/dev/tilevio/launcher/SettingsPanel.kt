@@ -33,9 +33,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -96,11 +96,6 @@ internal fun SettingsPanel(
         }
     }
 }
-
-/** The surface of the Settings panel and of Tile menus: the Wallpaper on screen, or Charcoal until it is known, mixed with a little white. */
-internal fun panelSurface(wallpaper: WallpaperSelection?): Color =
-    Color.White.copy(alpha = RemoteTokens.SettingsPanelWhiteMix)
-        .compositeOver(wallpaper?.color ?: Wallpaper.Charcoal.color)
 
 @Composable
 private fun ColumnScope.MainSettings(
@@ -459,17 +454,20 @@ private fun VisibilitySwitch(on: Boolean, surface: Color) {
 fun SettingsAction(
     onClick: () -> Unit,
     focusRequester: FocusRequester,
+    /** The color of the gear and its focus frame, legible on the Wallpaper. */
+    foreground: Color,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
     Image(
         painter = painterResource(R.drawable.ic_settings),
         contentDescription = stringResource(R.string.settings),
+        colorFilter = ColorFilter.tint(foreground),
         modifier = modifier
             .size(48.dp)
             .remoteInteractive(
                 onActivate = onClick,
-                focusStyle = { focused -> controlFrame(highlighted = focused) },
+                focusStyle = { focused -> controlFrame(highlighted = focused, foreground = foreground) },
                 focusRequester = focusRequester,
                 mergeDescendants = true,
                 enabled = enabled,

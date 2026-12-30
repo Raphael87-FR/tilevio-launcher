@@ -6,7 +6,7 @@
 
 **Foundation:** The configurable Wallpaper is the canvas. App artwork supplies the color; Tilevio adds no brand palette or decorative background to the home screen.
 
-**Depth:** Flat at rest. No Tile shadows, permanent frames, or card surfaces. A white outline communicates remote focus.
+**Depth:** Flat at rest. No Tile shadows, permanent frames, or card surfaces. An outline in the Wallpaper foreground communicates remote focus.
 
 **Signature:** Android TV App banners fill borderless 16:9 Tiles directly, with the original App icon as an undistorted fallback.
 
@@ -32,18 +32,18 @@ Base: 4dp
 | --- | --- | --- |
 | `wallpaper-default` | `#1A1A1A` | Charcoal, the default Wallpaper; user-configurable |
 | `wallpaper-solid` | `#1A1A1A`, `#14223A`, `#14291E`, `#2B1830` | Charcoal, Ink blue, Forest green and Aubergine, in that order |
-| `foreground-on-wallpaper` | `#FFFFFF` | Clock and essential home-screen text |
+| `foreground-on-wallpaper` | `#FFFFFF` or `#171717` | Clock, gear, move arrows and empty-Launcher messages: whichever has the higher WCAG contrast with the color of the Wallpaper on screen (an image counts as its average color, an unknown Wallpaper as `wallpaper-default`) |
 | `tile-surface` | Transparent | No added color behind App artwork |
 | `tile-border-resting` | Transparent | No permanent Tile frame |
-| `tile-border-focused` | `#FFFFFF` | Remote focus indication |
-| `tile-border-focus-contrast` | `#171717` | Inner contrast edge on light App artwork |
+| `tile-border-focused` | `foreground-on-wallpaper` | Remote focus indication |
+| `tile-border-focus-contrast` | The other of `#FFFFFF` and `#171717` | Inner contrast edge on App artwork close to the outline color |
 | `settings-surface-resting` | Transparent | Gear without a permanent container |
-| `settings-panel-tint` | White at 8% over the Wallpaper color | Opaque surface over the right third of the Launcher: the previewed Wallpaper while a Wallpaper choice has the focus, else the selected one; an imported image counts as its average color |
+| `settings-panel-tint` | White at 8% over the Wallpaper color | Opaque surface over the right third of the Launcher: the previewed Wallpaper while a Wallpaper choice has the focus, else the selected one; an imported image counts as its average color. When text would not be legible, the lightness of the Wallpaper color is lowered first, keeping its hue and saturation. Also the Tile Menu surface |
 | `settings-scrim` | Black at 32% opacity | Dims the Launcher while Settings is open |
 | `settings-row-focused` | White at 16% opacity | Fill of the Settings row with remote focus; its text stays white |
 | `settings-secondary-text` | White at 66% opacity | Row values, the breadcrumb and hints in Settings |
 | `settings-divider` | White at 14% opacity | Divider between Wallpaper choices and the import action |
-| `control-border-focused` | `#FFFFFF` | Gear with remote focus (3dp) |
+| `control-border-focused` | `foreground-on-wallpaper` | Gear with remote focus (3dp) |
 
 App banners and icons retain their original colors. Do not assign per-App brand colors or place artwork on invented card backgrounds.
 
@@ -52,7 +52,7 @@ App banners and icons retain their original colors. Do not assign per-App brand 
 | Token | Value |
 | --- | --- |
 | `tile-corner-radius` | 12dp |
-| `tile-focus-outline` | 4dp white + 2dp inner contrast edge |
+| `tile-focus-outline` | 4dp `tile-border-focused` + 2dp `tile-border-focus-contrast` |
 | `tile-shadow` | None |
 | `tile-resting-frame` | None |
 | `control-corner-radius` | 8dp |
@@ -90,7 +90,7 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - Clip artwork to the Tile's rounded shape, without internal artwork padding.
 - Add no background, shadow, visible resting border, or visible App label.
 - Keep the App name as the accessibility description.
-- Show a 4dp white outline with a 2dp anthracite inner contrast edge on focus and preserve remote activation.
+- Show the 4dp `tile-border-focused` outline with its 2dp inner contrast edge on focus and preserve remote activation.
 
 ### Header clock
 
@@ -102,7 +102,7 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 
 - Show the gear without a permanent card or background.
 - Preserve its accessible name and remote activation.
-- Show the white outline when the gear has remote focus.
+- Draw the gear in `foreground-on-wallpaper`, with an outline of the same color when it has remote focus.
 
 ### Settings rows
 
@@ -120,7 +120,8 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - The Wallpaper level lists one row per solid color (16:9 swatch, name, radio mark), then a "Custom image" row with a small preview once an image has been imported, then a divider and an "Import an image…" action, named "Change image…" once an image exists.
 - The level opens focused on the selected Wallpaper. Focusing a choice previews it behind the Tiles; OK selects and stores it; leaving the level without OK shows the selected Wallpaper again. A successful import selects the image.
 - Do not bundle or impose the landscape from the visual reference.
-- Keep essential text and focus indicators legible over the selected Wallpaper.
+- Keep essential text and focus indicators legible over the Wallpaper on screen, previewed or selected: what is drawn directly on it takes `foreground-on-wallpaper`.
+- On the Settings panel and the Tile Menu, focused row included, white text reaches a contrast of 4.5:1 and `settings-secondary-text` 3:1. Surfaces that already pass keep the plain tint. The dimmed content of Hidden App rows is exempt: it is pale on purpose, and "Hidden" and the switch also tell the state.
 
 ### Apps
 
@@ -147,3 +148,4 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - 2026-12-12. The Settings panel surface follows the Wallpaper on screen (`settings-panel-tint`, replacing the fixed `settings-panel-surface`). An imported image's average color is derived once from its bounded decoded bitmap, off the main thread, with no image library. Full contract: GitHub issues #46 and #50.
 - 2026-12-12. The main level gains a TV Settings row after Apps that starts the TV's system settings; it ends with an outward arrow, not a chevron, since it leaves Tilevio. When no activity handles it, the usual message appears. Full contract: GitHub issues #46 and #51.
 - 2026-12-27. A gear replaces the outward arrow for TV Settings. Wallpaper and Apps keep their chevrons and place values below labels so long translations leave room for the full label.
+- 2026-12-30. What is drawn directly on the Wallpaper turns `#171717` when that contrasts more than white with the Wallpaper's color, and the Tile focus outline swaps its two colors with it. The panel tint keeps the Wallpaper's hue but gets darker when its text would not be legible; text and marks inside the panel stay white. The four solid Wallpapers look as before. Full contract: GitHub issues #99 and #100.

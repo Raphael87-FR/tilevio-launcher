@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.os.Looper
 import android.provider.Settings
 import android.view.ViewConfiguration
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.isOff
@@ -35,6 +36,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -65,6 +67,8 @@ import org.robolectric.shadows.ShadowSystemClock
 class LauncherUiTest {
     private companion object {
         const val MOVE_HINT = "Arrows to move, OK to confirm, Back to cancel"
+        const val DARK_FOREGROUND = 0xFF171717.toInt()
+        const val EMPTY_CATALOG = "No apps available to open. Install an app and return to Tilevio."
     }
 
     @get:Rule
@@ -192,6 +196,112 @@ class LauncherUiTest {
     }
 
     @Test
+    @Config(qualifiers = "+en")
+    fun whatIsDrawnOnTheWallpaperIsWhiteOnADarkOneAndDarkOnALightOne() {
+        launchLauncher()
+        assertHeaderAndMessageColor(Color.WHITE)
+
+        for (light in listOf(Color.WHITE, Color.YELLOW, 0xFF808080.toInt())) {
+            storeImageWallpaper(light)
+            launchLauncher()
+            assertHeaderAndMessageColor(DARK_FOREGROUND)
+        }
+
+        storeImageWallpaper(Color.BLACK)
+        launchLauncher()
+        assertHeaderAndMessageColor(Color.WHITE)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h720dp")
+    fun tileFocusOutlineAndMoveArrowsAreDarkOnALightWallpaper() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha").copy(banner = solidImage(32, 18, Color.RED)))
+        storeImageWallpaper(Color.WHITE)
+        launchLauncher()
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+
+        assertEquals(DARK_FOREGROUND, tilePixel("Alpha", xFraction = 0.5f, yFraction = 0.02f))
+        assertEquals(Color.WHITE, tilePixel("Alpha", xFraction = 0.5f, yFraction = 0.04f))
+
+        startMoveFromTheTileMenu()
+
+        val tile = composeRule.onNodeWithContentDescription("Alpha").fetchSemanticsNode().boundsInRoot
+        val leftGutter = Rect(tile.left - 20f, tile.top, tile.left - 1f, tile.bottom)
+        val rightGutter = Rect(tile.right + 1f, tile.top, tile.right + 20f, tile.bottom)
+        assertTrue(DARK_FOREGROUND in pixelsIn(leftGutter))
+        assertTrue(DARK_FOREGROUND in pixelsIn(rightGutter))
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun foregroundFollowsThePreviewedWallpaperThenTheSelectedOneAgain() {
+        storeImageWallpaper(Color.WHITE)
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        // The scrim dims the Launcher: the message is compared with the Wallpaper around it.
+        assertTrue(emptyMessagePixels().minOf(::brightness) < brightness(wallpaperPixel()))
+
+        composeRule.onNodeWithText("Charcoal").requestFocus()
+        composeRule.waitForIdle()
+
+        assertTrue(emptyMessagePixels().maxOf(::brightness) > brightness(wallpaperPixel()))
+        closeSettingsFromWallpaper()
+        assertHeaderAndMessageColor(DARK_FOREGROUND)
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun foregroundFollowsTheDefaultColorWhileTheWallpaperIsUnknown() {
+        storeImageWallpaper(Color.WHITE, store = SharedPreferencesWallpaperStore(testApplication))
+        val pendingIo = ArrayDeque<Runnable>()
+        testApplication.ioDispatcher = Executor { pendingIo.addLast(it) }.asCoroutineDispatcher()
+
+        launchLauncher()
+
+        assertHeaderAndMessageColor(Color.WHITE)
+        composeRule.runOnUiThread {
+            while (pendingIo.isNotEmpty()) pendingIo.removeFirst().run()
+        }
+        composeRule.waitForIdle()
+        assertHeaderAndMessageColor(DARK_FOREGROUND)
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun panelAndTileMenuStayDarkEnoughForTheirTextOnALightWallpaper() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
+        for (light in listOf(Color.WHITE, Color.YELLOW, 0xFF808080.toInt())) {
+            storeImageWallpaper(light)
+            launchLauncher()
+            openSettings()
+            assertTextIsLegible(panelPixel(), focusedRowPixel("Wallpaper"))
+            pressBack()
+            composeRule.onNodeWithContentDescription("Alpha").requestFocus()
+
+            longPressOk()
+
+            val menuPadding = composeRule.onNodeWithText("Move").assertIsFocused().fetchSemanticsNode().boundsInRoot
+                .let { move -> wallpaperPixel(x = move.center.x.toInt(), y = move.top.toInt() - 4) }
+            assertTextIsLegible(menuPadding, focusedRowPixel("Move"))
+            pressBack()
+        }
+    }
+
+    @Test
+    fun panelKeepsTheHueOfALightWallpaper() {
+        storeImageWallpaper(Color.YELLOW)
+        launchLauncher()
+
+        openSettings()
+
+        val panel = panelPixel()
+        // Yellow: equal red and green, well above blue.
+        assertEquals(Color.red(panel).toFloat(), Color.green(panel).toFloat(), 4f)
+        assertTrue(Color.red(panel) > 2 * Color.blue(panel))
+    }
+
+    @Test
     fun leavingTheWallpaperLevelDoesNotShowThePreviewForAFrame() {
         launchLauncher()
         openSettings()
@@ -248,8 +358,8 @@ class LauncherUiTest {
         composeRule.onNodeWithText("Custom image").assertIsSelected().assertIsFocused()
         composeRule.onNodeWithText("Aubergine").assertIsNotSelected()
         composeRule.onNodeWithText("Change image…").assertIsDisplayed()
-        // Red with 8% white.
-        assertColorNear(0xFFFF1414.toInt(), panelPixel())
+        // Red, darkened until white text is legible on a focused row, with 8% white.
+        assertColorNear(0xFFBD1414.toInt(), panelPixel())
         composeRule.onNodeWithText("Import an image…").assertDoesNotExist()
         pressBack()
         composeRule.onNodeWithText("Wallpaper").assertIsFocused().assert(hasText("Custom image"))
@@ -1842,11 +1952,64 @@ class LauncherUiTest {
         }
     }
 
-    private fun wallpaperPixel(x: Int = 0, y: Int = 0): Int = composeRule.runOnUiThread {
+    /** The window as drawn now. Call it on the UI thread. */
+    private fun windowBitmap(): Bitmap {
         val view = composeRule.activity.window.decorView
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(android.graphics.Canvas(bitmap))
-        bitmap.getPixel(x, y)
+        return Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            .also { bitmap -> view.draw(android.graphics.Canvas(bitmap)) }
+    }
+
+    private fun wallpaperPixel(x: Int = 0, y: Int = 0): Int = composeRule.runOnUiThread {
+        windowBitmap().getPixel(x, y)
+    }
+
+    /** Selects a [color] image as the Wallpaper. Another [store] than the Launcher's leaves it to be decoded at launch. */
+    private fun storeImageWallpaper(
+        color: Int,
+        store: WallpaperStore = testApplication.launcherDependencies.wallpaperStore,
+    ) {
+        val document = registerTestImage(testApplication, "content://example/${Integer.toHexString(color)}", solidImage(4, 4, color))
+        store.importImage(document.uri, width = 960, height = 540)
+    }
+
+    /** Checks the clock, the focused gear with its frame, and the message of an empty Launcher. */
+    private fun assertHeaderAndMessageColor(expected: Int) {
+        val gear = composeRule.onNodeWithContentDescription("Settings").assertIsFocused().fetchSemanticsNode().boundsInRoot
+        assertEquals(expected, tilePixel("Settings", xFraction = 0.5f, yFraction = 0.02f))
+        // A tooth of the gear, away from its frame.
+        assertEquals(expected, tilePixel("Settings", xFraction = 0.5f, yFraction = 0.34f))
+        val clock = Rect(gear.left - 80f, gear.top, gear.left - 16f, gear.bottom)
+        assertTrue("clock", expected in pixelsIn(clock))
+        assertTrue("message", expected in emptyMessagePixels())
+    }
+
+    private fun emptyMessagePixels(): List<Int> =
+        pixelsIn(composeRule.onNodeWithText(EMPTY_CATALOG).fetchSemanticsNode().boundsInRoot)
+
+    private fun pixelsIn(bounds: Rect): List<Int> = composeRule.runOnUiThread {
+        val bitmap = windowBitmap()
+        (bounds.top.toInt() until bounds.bottom.toInt()).flatMap { y ->
+            (bounds.left.toInt() until bounds.right.toInt()).map { x -> bitmap.getPixel(x, y) }
+        }
+    }
+
+    private fun brightness(pixel: Int): Int = Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)
+
+    /** The fill of the focused row labelled [text], between its edge and its label. */
+    private fun focusedRowPixel(text: String): Int {
+        val row = composeRule.onNodeWithText(text).assertIsFocused().fetchSemanticsNode().boundsInRoot
+        return wallpaperPixel(x = row.left.toInt() + 6, y = row.center.y.toInt())
+    }
+
+    /** Checks white text (4.5:1) and secondary text, white at 66% (3:1), on a [surface] and a [focusedRow]. */
+    private fun assertTextIsLegible(surface: Int, focusedRow: Int) {
+        for (background in listOf(surface, focusedRow)) {
+            val name = Integer.toHexString(background)
+            val primary = ColorUtils.calculateContrast(Color.WHITE, background)
+            assertTrue("white on $name: $primary", primary >= 4.5)
+            val secondary = ColorUtils.calculateContrast(Color.argb(168, 255, 255, 255), background)
+            assertTrue("secondary on $name: $secondary", secondary >= 3.0)
+        }
     }
 
     /** The top-right corner of the Settings panel, above its heading. */
@@ -1863,9 +2026,7 @@ class LauncherUiTest {
         composeRule.runOnUiThread {
             val bounds = composeRule.onNodeWithContentDescription(label)
                 .fetchSemanticsNode().boundsInRoot
-            val view = composeRule.activity.window.decorView
-            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(android.graphics.Canvas(bitmap))
+            val bitmap = windowBitmap()
             bitmap.getPixel(
                 (bounds.left + bounds.width * xFraction).toInt(),
                 (bounds.top + bounds.height * yFraction).toInt(),
