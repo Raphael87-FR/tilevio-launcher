@@ -109,3 +109,11 @@ Rediscover the simplicity of a clean, personalized home screen.
 [![Tilevio app icon](images/icon.png)](images/icon.png)
 
 [Google Play icon (512 × 512 PNG)](images/icon.png) · [Original artwork (SVG)](../docs/branding/tilevio.svg)
+
+### Screenshots
+
+| Screen | Français | English |
+| --- | --- | --- |
+| Home | [![Accueil](images/android-tv-01-accueil.png)](images/android-tv-01-accueil.png) | [![Home](images/android-tv-en-01-home.png)](images/android-tv-en-01-home.png) |
+| Tile Menu | [![Menu d’une tuile](images/android-tv-02-menu.png)](images/android-tv-02-menu.png) | [![Tile Menu](images/android-tv-en-02-menu.png)](images/android-tv-en-02-menu.png) |
+| Wallpaper color | [![Couleur du fond d’écran](images/android-tv-03-fond-ecran.png)](images/android-tv-03-fond-ecran.png) | [![Wallpaper color](images/android-tv-en-03-wallpaper.png)](images/android-tv-en-03-wallpaper.png) |
