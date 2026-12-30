@@ -129,7 +129,16 @@ private enum class ColorComponent(val labelRes: Int, val valueRes: Int, val max:
 private val vividHues: List<Color> =
     (0..359).map { hue -> WallpaperSelection.Solid(hue, saturation = 100, lightness = 50).color }
 
-/** A Settings row whose value Left and Right change by one; it keeps them at both ends too. OK saves the color. */
+/**
+ * How many repeats of a held key make the step grow by one. Android repeats a key about every 50 ms, so that
+ * holding it crosses the whole hue range in about four seconds.
+ */
+private const val REPEATS_PER_STEP_GROWTH = 8
+
+/**
+ * A Settings row whose value Left and Right change by one, then faster and faster while they are held; it keeps
+ * them at both ends too. OK saves the color.
+ */
 @Composable
 private fun ColorSlider(
     component: ColorComponent,
@@ -145,12 +154,14 @@ private fun ColorSlider(
         modifier = Modifier
             .fillMaxWidth()
             .onKeyEvent { event ->
-                val step = when (event.key) {
+                val direction = when (event.key) {
                     Key.DirectionLeft -> -1
                     Key.DirectionRight -> 1
                     else -> return@onKeyEvent false
                 }
-                if (event.type == KeyEventType.KeyDown) onStep(step)
+                if (event.type == KeyEventType.KeyDown) {
+                    onStep(direction * (1 + event.nativeKeyEvent.repeatCount / REPEATS_PER_STEP_GROWTH))
+                }
                 true
             }
             .semantics {

@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.view.KeyEvent
 import android.view.ViewConfiguration
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.isOff
@@ -424,6 +425,66 @@ class LauncherUiTest {
         press(Key.DirectionRight, times = 3)
         composeRule.onNodeWithText("Lightness").assertIsFocused().assert(hasText("100%"))
         composeRule.onNodeWithText("#FFFFFF").assertIsDisplayed()
+    }
+
+    @Test
+    fun holdingAKeyCrossesTheWholeHueRangeInAboutFourSecondsAndPreviewsTheColor() {
+        storeSolidWallpaper(WallpaperSelection.Solid(hue = 0, saturation = 100, lightness = 50))
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        openColorLevel()
+
+        composeRule.onRoot().performKeyInput {
+            keyDown(Key.DirectionRight)
+            advanceEventTime(1_500)
+        }
+        composeRule.waitForIdle()
+        val hueAfterFirstPart = hue()
+        composeRule.onRoot().performKeyInput { advanceEventTime(1_500) }
+        composeRule.waitForIdle()
+        val hueAfterSecondPart = hue()
+        // The value speeds up, but has not crossed the range after three seconds.
+        assertTrue(hueAfterSecondPart - hueAfterFirstPart > 2 * hueAfterFirstPart)
+        assertTrue(hueAfterSecondPart < 300)
+        val previewed = WallpaperSelection.Solid(hueAfterSecondPart, saturation = 100, lightness = 50)
+        composeRule.onNodeWithText(previewed.hexCode).assertIsDisplayed()
+        assertTrue(isDimmedColor(wallpaperPixel(), previewed.color.toArgb()))
+
+        composeRule.onRoot().performKeyInput { advanceEventTime(1_500) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Hue").assertIsFocused().assert(hasText("359°"))
+        composeRule.onRoot().performKeyInput { keyUp(Key.DirectionRight) }
+
+        press(Key.DirectionLeft)
+        composeRule.onNodeWithText("Hue").assertIsFocused().assert(hasText("358°"))
+
+        composeRule.onRoot().performKeyInput {
+            keyDown(Key.DirectionLeft)
+            advanceEventTime(4_500)
+            keyUp(Key.DirectionLeft)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Hue").assertIsFocused().assert(hasText("0°"))
+    }
+
+    @Test
+    fun aSinglePressRightAfterAHeldOneInTheSameDirectionChangesTheValueByOne() {
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        openColorLevel()
+        composeRule.onRoot().performKeyInput {
+            keyDown(Key.DirectionRight)
+            advanceEventTime(1_500)
+            keyUp(Key.DirectionRight)
+        }
+        composeRule.waitForIdle()
+        val hueAfterHolding = hue()
+
+        press(Key.DirectionRight)
+
+        assertEquals(hueAfterHolding + 1, hue())
     }
 
     @Test
@@ -2059,6 +2120,10 @@ class LauncherUiTest {
         composeRule.onNodeWithText(entryLabel).requestFocus().assertIsFocused()
         press(Key.DirectionCenter)
     }
+
+    /** The value that the Hue slider announces. */
+    private fun hue(): Int = composeRule.onNodeWithText("Hue").fetchSemanticsNode()
+        .config[SemanticsProperties.ProgressBarRangeInfo].current.toInt()
 
     private fun press(key: Key, times: Int = 1) {
         composeRule.onRoot().performKeyInput { repeat(times) { pressKey(key) } }
