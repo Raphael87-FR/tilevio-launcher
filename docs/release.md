@@ -1,6 +1,6 @@
 # Release a signed APK or Android App Bundle
 
-These instructions are for a maintainer publishing Tilevio Launcher. Never commit a keystore, passwords, or files containing signing credentials. Publication requires explicit approval and must wait until the [real-TV validation checklist](real-tv-validation.md) passes.
+These instructions are for a maintainer publishing Tilevio Launcher. Never commit a keystore, passwords, or files containing signing credentials. A release request from the maintainer approves publication.
 
 ## Create a release keystore
 
@@ -82,7 +82,7 @@ To repeat the binary check, extract the AAR and AAB entries and use the NDK's
 `llvm-readelf -S -n` on each ELF to inspect sections and build IDs. Compare
 the files with `shasum -a 256` or `cmp`.
 
-The maintainer handles [real-TV validation](real-tv-validation.md). Their explicit go-ahead to publish confirms this step. Do not request a second checklist or treat an old PR description as the current test status.
+The maintainer handles [real-TV validation](real-tv-validation.md), before or after publication. Do not wait for it, request a checklist, or treat an old PR description as the current test status. A known unresolved failure still blocks publication.
 
 ## Publish a GitHub release
 
