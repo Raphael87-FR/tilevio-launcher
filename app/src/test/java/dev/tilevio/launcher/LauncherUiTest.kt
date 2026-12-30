@@ -240,12 +240,12 @@ class LauncherUiTest {
         openSettings()
         openWallpaperLevel()
         // The scrim dims the Launcher: the message is compared with the Wallpaper around it.
-        assertTrue(brightness(emptyMessagePixels()).first < brightness(wallpaperPixel()))
+        assertTrue(emptyMessagePixels().minOf(::brightness) < brightness(wallpaperPixel()))
 
         composeRule.onNodeWithText("Charcoal").requestFocus()
         composeRule.waitForIdle()
 
-        assertTrue(brightness(emptyMessagePixels()).second > brightness(wallpaperPixel()))
+        assertTrue(emptyMessagePixels().maxOf(::brightness) > brightness(wallpaperPixel()))
         closeSettingsFromWallpaper()
         assertHeaderAndMessageColor(DARK_FOREGROUND)
     }
@@ -1952,11 +1952,15 @@ class LauncherUiTest {
         }
     }
 
-    private fun wallpaperPixel(x: Int = 0, y: Int = 0): Int = composeRule.runOnUiThread {
+    /** The window as drawn now. Call it on the UI thread. */
+    private fun windowBitmap(): Bitmap {
         val view = composeRule.activity.window.decorView
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(android.graphics.Canvas(bitmap))
-        bitmap.getPixel(x, y)
+        return Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            .also { bitmap -> view.draw(android.graphics.Canvas(bitmap)) }
+    }
+
+    private fun wallpaperPixel(x: Int = 0, y: Int = 0): Int = composeRule.runOnUiThread {
+        windowBitmap().getPixel(x, y)
     }
 
     /** Selects a [color] image as the Wallpaper. Another [store] than the Launcher's leaves it to be decoded at launch. */
@@ -1983,18 +1987,13 @@ class LauncherUiTest {
         pixelsIn(composeRule.onNodeWithText(EMPTY_CATALOG).fetchSemanticsNode().boundsInRoot)
 
     private fun pixelsIn(bounds: Rect): List<Int> = composeRule.runOnUiThread {
-        val view = composeRule.activity.window.decorView
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(android.graphics.Canvas(bitmap))
+        val bitmap = windowBitmap()
         (bounds.top.toInt() until bounds.bottom.toInt()).flatMap { y ->
             (bounds.left.toInt() until bounds.right.toInt()).map { x -> bitmap.getPixel(x, y) }
         }
     }
 
     private fun brightness(pixel: Int): Int = Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)
-
-    /** The darkest and the brightest of [pixels]. */
-    private fun brightness(pixels: List<Int>): Pair<Int, Int> = pixels.map(::brightness).let { it.min() to it.max() }
 
     /** The fill of the focused row labelled [text], between its edge and its label. */
     private fun focusedRowPixel(text: String): Int {
@@ -2027,9 +2026,7 @@ class LauncherUiTest {
         composeRule.runOnUiThread {
             val bounds = composeRule.onNodeWithContentDescription(label)
                 .fetchSemanticsNode().boundsInRoot
-            val view = composeRule.activity.window.decorView
-            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(android.graphics.Canvas(bitmap))
+            val bitmap = windowBitmap()
             bitmap.getPixel(
                 (bounds.left + bounds.width * xFraction).toInt(),
                 (bounds.top + bounds.height * yFraction).toInt(),
