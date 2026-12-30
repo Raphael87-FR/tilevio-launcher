@@ -444,6 +444,7 @@ class LauncherUiTest {
         composeRule.onRoot().performKeyInput { advanceEventTime(1_500) }
         composeRule.waitForIdle()
         val hueAfterSecondPart = hue()
+        // The value speeds up, but has not crossed the range after three seconds.
         assertTrue(hueAfterSecondPart - hueAfterFirstPart > 2 * hueAfterFirstPart)
         assertTrue(hueAfterSecondPart < 300)
         val previewed = WallpaperSelection.Solid(hueAfterSecondPart, saturation = 100, lightness = 50)
@@ -465,6 +466,25 @@ class LauncherUiTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Hue").assertIsFocused().assert(hasText("0°"))
+    }
+
+    @Test
+    fun aSinglePressRightAfterAHeldOneInTheSameDirectionChangesTheValueByOne() {
+        launchLauncher()
+        openSettings()
+        openWallpaperLevel()
+        openColorLevel()
+        composeRule.onRoot().performKeyInput {
+            keyDown(Key.DirectionRight)
+            advanceEventTime(1_500)
+            keyUp(Key.DirectionRight)
+        }
+        composeRule.waitForIdle()
+        val hueAfterHolding = hue()
+
+        press(Key.DirectionRight)
+
+        assertEquals(hueAfterHolding + 1, hue())
     }
 
     @Test
