@@ -129,6 +129,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
         }
     }
 
+    val foreground = wallpaperForeground(wallpaper.displayed)
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -182,10 +183,11 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                HomeClock(modifier = Modifier.padding(end = 16.dp))
+                HomeClock(color = foreground, modifier = Modifier.padding(end = 16.dp))
                 SettingsAction(
                     onClick = state::openSettings,
                     focusRequester = settingsFocusRequester,
+                    foreground = foreground,
                     enabled = !isOverlayVisible,
                     modifier = Modifier.focusProperties {
                         val key = focusMemory.nearestTile(visibleApps)?.key ?: return@focusProperties
@@ -201,9 +203,9 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
             }
             Box(modifier = Modifier.weight(1f)) {
                 if (apps.isEmpty()) {
-                    EmptyCatalog(R.string.empty_catalog)
+                    EmptyCatalog(R.string.empty_catalog, color = foreground)
                 } else if (visibleApps.isEmpty()) {
-                    EmptyCatalog(R.string.all_apps_hidden)
+                    EmptyCatalog(R.string.all_apps_hidden, color = foreground)
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(TileGeometry.COLUMN_COUNT),
@@ -225,6 +227,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                                 onFocused = { focusMemory.onTileFocused(app, apps) },
                                 onOpen = { state.launch(app) },
                                 onOpenMenu = { anchor -> state.openTileMenu(app, anchor) },
+                                foreground = foreground,
                                 enabled = !isOverlayVisible,
                                 lifted = app.key == (mode as? LauncherMode.Move)?.appKey,
                             )
@@ -320,7 +323,7 @@ private fun CloseOnNewIntent(onNewIntent: () -> Unit) {
 }
 
 @Composable
-private fun HomeClock(modifier: Modifier = Modifier) {
+private fun HomeClock(color: Color, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -338,7 +341,7 @@ private fun HomeClock(modifier: Modifier = Modifier) {
         text = DateFormat.getTimeFormat(context).format(Date(currentTime)),
         modifier = modifier,
         style = TextStyle(
-            color = Color.White,
+            color = color,
             fontSize = 20.sp,
             fontWeight = FontWeight.Medium,
             fontFeatureSettings = "tnum",
@@ -347,7 +350,7 @@ private fun HomeClock(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun EmptyCatalog(messageRes: Int) {
+private fun EmptyCatalog(messageRes: Int, color: Color) {
     Box(modifier = Modifier.fillMaxSize()) {
         BasicText(
             text = stringResource(messageRes),
@@ -355,7 +358,7 @@ private fun EmptyCatalog(messageRes: Int) {
                 .align(Alignment.Center)
                 .padding(32.dp),
             style = TextStyle(
-                color = Color.White,
+                color = color,
                 fontSize = 20.sp,
                 textAlign = TextAlign.Center,
             ),

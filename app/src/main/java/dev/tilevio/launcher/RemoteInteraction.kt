@@ -36,13 +36,14 @@ import androidx.compose.ui.unit.dp
 
 /** Design-system tokens from `.interface-design/system.md`. */
 internal object RemoteTokens {
-    val TileBorderFocused = Color.White
-    val TileBorderFocusContrast = Color(0xFF171717)
+    /** The two colors of what is drawn directly on the Wallpaper: see [wallpaperForeground]. */
+    val ForegroundLight = Color.White
+    val ForegroundDark = Color(0xFF171717)
+
     val TileCornerRadius = 12.dp
     val TileFocusOutlineWidth = 4.dp
     val TileFocusContrastWidth = 2.dp
 
-    val ControlBorderFocused = Color.White
     val ControlBorderFocusedWidth = 3.dp
     val ControlCornerRadius = 8.dp
 
@@ -133,8 +134,8 @@ internal suspend fun requestFocusNextFrame(focusRequester: () -> FocusRequester?
     focusRequester()?.requestFocus()
 }
 
-/** White outline with an inner contrast edge, drawn over the content. */
-internal fun Modifier.tileFocusOutline(focused: Boolean): Modifier = drawWithContent {
+/** Outline in the Wallpaper [foreground] with an inner edge in the opposite color, drawn over the content. */
+internal fun Modifier.tileFocusOutline(focused: Boolean, foreground: Color): Modifier = drawWithContent {
     drawContent()
     if (focused) {
         val cornerRadius = RemoteTokens.TileCornerRadius.toPx()
@@ -142,14 +143,14 @@ internal fun Modifier.tileFocusOutline(focused: Boolean): Modifier = drawWithCon
         val contrastWidth = RemoteTokens.TileFocusContrastWidth.toPx()
         val contrastInset = focusWidth + contrastWidth / 2
         drawRoundRect(
-            color = RemoteTokens.TileBorderFocused,
+            color = foreground,
             topLeft = Offset(focusWidth / 2, focusWidth / 2),
             size = Size(size.width - focusWidth, size.height - focusWidth),
             cornerRadius = CornerRadius(cornerRadius - focusWidth / 2),
             style = Stroke(width = focusWidth),
         )
         drawRoundRect(
-            color = RemoteTokens.TileBorderFocusContrast,
+            color = oppositeForeground(foreground),
             topLeft = Offset(contrastInset, contrastInset),
             size = Size(
                 size.width - 2 * contrastInset,
@@ -161,12 +162,12 @@ internal fun Modifier.tileFocusOutline(focused: Boolean): Modifier = drawWithCon
     }
 }
 
-/** Settings gear frame: a white outline while [highlighted], nothing at rest. */
-internal fun Modifier.controlFrame(highlighted: Boolean): Modifier =
+/** Settings gear frame: an outline in the Wallpaper [foreground] while [highlighted], nothing at rest. */
+internal fun Modifier.controlFrame(highlighted: Boolean, foreground: Color): Modifier =
     if (highlighted) {
         border(
             width = RemoteTokens.ControlBorderFocusedWidth,
-            color = RemoteTokens.ControlBorderFocused,
+            color = foreground,
             shape = RoundedCornerShape(RemoteTokens.ControlCornerRadius),
         )
     } else {

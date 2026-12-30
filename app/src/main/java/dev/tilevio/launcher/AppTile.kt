@@ -39,6 +39,8 @@ fun AppTile(
     onOpen: () -> Unit,
     /** Called on a long press with the Tile's bounds in the root, under which its menu opens. */
     onOpenMenu: (anchor: Rect) -> Unit,
+    /** The color of the focus outline and the move arrows, legible on the Wallpaper. */
+    foreground: Color,
     upFocusRequester: FocusRequester? = null,
     enabled: Boolean = true,
     /** While the remote moves the Tile: slightly scaled above its neighbours, with arrows on both sides. */
@@ -67,7 +69,7 @@ fun AppTile(
                 .focusProperties { if (upFocusRequester != null) up = upFocusRequester }
                 .remoteInteractive(
                     onActivate = onOpen,
-                    focusStyle = { focused -> tileFocusOutline(focused) },
+                    focusStyle = { focused -> tileFocusOutline(focused, foreground) },
                     focusRequester = focusRequester,
                     onFocusChange = { focused -> if (focused) onFocused() },
                     enabled = enabled,
@@ -75,18 +77,18 @@ fun AppTile(
                 ),
         )
         if (lifted) {
-            MoveArrow("‹", Modifier.align(Alignment.CenterStart).offset(x = -MoveArrowOffset))
-            MoveArrow("›", Modifier.align(Alignment.CenterEnd).offset(x = MoveArrowOffset))
+            MoveArrow("‹", foreground, Modifier.align(Alignment.CenterStart).offset(x = -MoveArrowOffset))
+            MoveArrow("›", foreground, Modifier.align(Alignment.CenterEnd).offset(x = MoveArrowOffset))
         }
     }
 }
 
 @Composable
-private fun MoveArrow(text: String, modifier: Modifier) {
+private fun MoveArrow(text: String, color: Color, modifier: Modifier) {
     BasicText(
         text = text,
         modifier = modifier.clearAndSetSemantics { },
-        style = TextStyle(color = Color.White, fontSize = 32.sp),
+        style = TextStyle(color = color, fontSize = 32.sp),
     )
 }
 
