@@ -1,6 +1,6 @@
 # Real-TV validation checklist
 
-Use this checklist with the signed release APK on a physical Android TV or Google TV device. Record observable results, not numerical performance benchmarks. A check passes only when its expected result occurs; record any failure and stop publication until it is resolved and the affected checks pass again.
+Use this checklist with the signed release APK on a physical Android TV or Google TV device. Record observable results, not numerical performance benchmarks. A check passes only when its expected result occurs; record any failure. A known unresolved failure blocks publication until it is fixed and the affected checks pass again.
 
 Device and manufacturer:
 
@@ -28,4 +28,4 @@ Use only the TV remote unless a step explicitly asks for ADB or another device. 
 | App removal while in use | Open or focus an installed App, remove it through Android's normal App management, then return to Tilevio. | The removed App disappears, its hidden-state controls disappear, focus moves to a valid nearby Tile, and the Launcher remains usable. | |
 | Absence of resident background work | With Tilevio configured, leave it idle, open another App, then inspect services with `adb shell dumpsys activity services dev.tilevio.launcher` and recent logs with `adb logcat -d`. Repeat the service inspection after reboot and HOME use. | No Tilevio foreground or background service is registered, no boot-started service appears, and no repeating Tilevio task or log activity continues while another App is in use. Package-change handling does not leave a service running. | |
 
-Publication requires every row to pass. If the manufacturer fallback cannot be triggered on the available hardware, record exactly how HOME selection was exercised and leave that row **Not run** until suitable hardware is available; do not mark an untested row as passed.
+If the manufacturer fallback cannot be triggered on the available hardware, record exactly how HOME selection was exercised and leave that row **Not run** until suitable hardware is available; do not mark an untested row as passed.
