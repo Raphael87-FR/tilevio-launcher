@@ -13,6 +13,16 @@ A minimalist home screen for Android TV and Google TV, focused on one thing: ope
 
 Low resource use is a permanent design rule: no resident services, no background work, no unnecessary animations or dependencies.
 
+## Become a tester
+
+Have an Android TV or Google TV device? Help shape Tilevio by trying it on Google Play before its public release. No technical skills needed.
+
+1. [Join the tester group](https://groups.google.com/g/tilevio-tester) with the Google account you use on your TV.
+2. [Accept the test on Google Play](https://play.google.com/apps/testing/dev.tilevio.launcher) with the same account, then install Tilevio on your TV.
+3. Use it as your home screen and tell me what works and what doesn't, in the group or on [GitHub Issues](https://github.com/Raphael87-FR/tilevio-launcher/issues).
+
+Any trouble joining? [Email me](mailto:raphael.dev-fr@proton.me?subject=Tilevio%20tester).
+
 ## Requirements
 
 - Android TV or Google TV device running Android 10 (API 29) or later
