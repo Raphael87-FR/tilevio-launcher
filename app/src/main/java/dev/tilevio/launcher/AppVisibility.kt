@@ -13,16 +13,16 @@ class SharedPreferencesAppVisibilityStore(context: Context) : AppVisibilityStore
     private val preferences = context.getSharedPreferences("app-visibility", Context.MODE_PRIVATE)
 
     override val hiddenTileIds: Set<String>
-        get() = preferences.getStringSet(HIDDEN_PACKAGES, emptySet())?.toSet().orEmpty()
+        get() = preferences.getStringSet(HIDDEN_TILE_IDS, emptySet())?.toSet().orEmpty()
 
     override fun setHidden(tileId: String, hidden: Boolean) {
         val updated = hiddenTileIds.toMutableSet().apply {
             if (hidden) add(tileId) else remove(tileId)
         }
-        preferences.edit().putStringSet(HIDDEN_PACKAGES, updated).apply()
+        preferences.edit().putStringSet(HIDDEN_TILE_IDS, updated).apply()
     }
 
     private companion object {
-        const val HIDDEN_PACKAGES = "hidden-packages"
+        const val HIDDEN_TILE_IDS = "hidden-packages"
     }
 }

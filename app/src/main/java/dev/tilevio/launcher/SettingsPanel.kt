@@ -161,7 +161,7 @@ private fun ColumnScope.MainSettings(
                     if (hiddenCount == 0) {
                         stringResource(R.string.all_apps_visible)
                     } else {
-                        pluralStringResource(R.plurals.hidden_app_count, hiddenCount, hiddenCount)
+                        pluralStringResource(R.plurals.hidden_tile_count, hiddenCount, hiddenCount)
                     },
                 )
             }

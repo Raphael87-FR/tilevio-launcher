@@ -67,7 +67,7 @@ If the chooser does not appear or the selection does not persist, use the defaul
 Open the top-right settings button to:
 
 - set any solid color as the Wallpaper with the Hue, Saturation and Lightness sliders, or import a local image;
-- show or hide installed Apps for the current Android profile;
+- show or hide installed Apps and connected devices for the current Android profile;
 - activate Tilevio as the default HOME.
 
 The Launcher previews a color while you adjust it: OK saves it, Back discards it. Other changes apply immediately. The installed version appears at the bottom of settings.

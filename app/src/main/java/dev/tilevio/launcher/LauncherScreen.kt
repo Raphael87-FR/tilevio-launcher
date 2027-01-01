@@ -210,7 +210,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 if (tiles.isEmpty()) {
                     EmptyCatalog(R.string.empty_catalog, color = foreground)
                 } else if (visibleTiles.isEmpty()) {
-                    EmptyCatalog(R.string.all_apps_hidden, color = foreground)
+                    EmptyCatalog(R.string.all_tiles_hidden, color = foreground)
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(TileGeometry.COLUMN_COUNT),
@@ -270,16 +270,18 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 surface = panelSurface(wallpaper.displayed),
                 onMove = state::startMove,
                 onHide = state::hide,
-                onInfo = {
-                    state.openInfo { app ->
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", app.packageName, null),
-                            ),
-                        )
+                onInfo = if (isInput) null else {
+                    {
+                        state.openInfo { app ->
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", app.packageName, null),
+                                ),
+                            )
+                        }
                     }
-                }.takeUnless { isInput },
+                },
             )
         }
 
