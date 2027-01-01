@@ -92,6 +92,12 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - Keep the App name as the accessibility description.
 - Show the 4dp `tile-border-focused` outline with its 2dp inner contrast edge on focus and preserve remote activation.
 
+### Tile Menu
+
+- A long press on a Tile opens it under the Tile, or above it when there is no room below.
+- It lists Move, Hide, Info, in that order, as Settings rows without a value or chevron. The initial focus is on Move.
+- Info closes the menu and opens Android's page for the App. There is no Uninstall row: that page does it.
+
 ### Header clock
 
 - Show the current local time in the system 12-hour or 24-hour format.
@@ -153,3 +159,4 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - 2026-12-27. A gear replaces the outward arrow for TV Settings. Wallpaper and Apps keep their chevrons and place values below labels so long translations leave room for the full label.
 - 2026-12-30. What is drawn directly on the Wallpaper turns `#171717` when that contrasts more than white with the Wallpaper's color, and the Tile focus outline swaps its two colors with it. The panel tint keeps the Wallpaper's hue but gets darker when its text would not be legible; text and marks inside the panel stay white. The four solid Wallpapers look as before. Full contract: GitHub issues #99 and #100.
 - 2026-12-30. The solid Wallpaper becomes any HSL color, set with three sliders in a third Settings level below Wallpaper; the four named colors are removed. The hue, saturation and lightness are stored rather than the RGB result, so that a grey keeps its hue. A color being adjusted is only a preview until OK. Full contract: GitHub issues #99 and #101.
+- 2027-01-01. The Tile Menu gains a third row, Info, below Move and Hide, so that the known rows keep their place. When Android's page cannot open, the usual message appears. Full contract: GitHub issues #117 and #118.

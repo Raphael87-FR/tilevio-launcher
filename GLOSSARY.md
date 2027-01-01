@@ -28,7 +28,7 @@ The order of the Tiles, set by moving them from the Tile Menu. Until the first m
 _Avoid_: custom order, sort order
 
 **Tile Menu**:
-The small menu that a long press on a Tile opens under it, with Move and Hide for its App.
+The small menu that a long press on a Tile opens under it, with Move, Hide and Info for its App. Info opens Android's own page for the App, where it can be uninstalled or stopped.
 _Avoid_: context menu
 
 **Settings**:
