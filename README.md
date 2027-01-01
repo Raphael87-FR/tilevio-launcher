@@ -13,6 +13,17 @@ A minimalist home screen for Android TV and Google TV, focused on one thing: ope
 
 Low resource use is a permanent design rule: no resident services, no background work, no unnecessary animations or dependencies.
 
+## What Tilevio will not do
+
+Tilevio leaves these out on purpose, to stay simple and light with no resident service:
+
+- Folders and categories
+- Recommendations
+- Weather and widgets
+- Search
+- Animated wallpapers
+- Parental control
+
 ## Become a tester
 
 Have an Android TV or Google TV device? Help shape Tilevio by trying it on Google Play before its public release. No technical skills needed.
