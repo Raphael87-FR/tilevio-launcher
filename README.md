@@ -8,6 +8,7 @@ A minimalist home screen for Android TV and Google TV, focused on one thing: ope
 
 - Icon grid of installed apps, navigable with the remote
 - Per-profile controls to show and hide Apps from settings
+- Long press on an App to move it, hide it, or open its Android page (Info) to uninstall it, stop it or clear its cache
 - Can be set as the default TV home screen
 - Wallpaper of any solid color, set with three sliders, or from an imported local image
 

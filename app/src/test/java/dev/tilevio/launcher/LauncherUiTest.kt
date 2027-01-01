@@ -1332,10 +1332,9 @@ class LauncherUiTest {
         assertEquals(emptyList<App>(), testApplication.appLauncher.launchedApps)
         val tile = composeRule.onNodeWithContentDescription("Bravo").fetchSemanticsNode().boundsInRoot
         val move = composeRule.onNodeWithText("Move").assertIsFocused().fetchSemanticsNode().boundsInRoot
-        val hide = composeRule.onNodeWithText("Hide").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertTrue(move.top >= tile.bottom)
         assertTrue(move.left >= tile.left && move.left < tile.right)
-        assertTrue(hide.top >= move.bottom)
+        assertDisplayedInOrder("Move", "Hide", "Info")
     }
 
     @Test
@@ -1353,9 +1352,10 @@ class LauncherUiTest {
         val tile = composeRule.onNodeWithContentDescription("App 16").fetchSemanticsNode().boundsInRoot
         val screen = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
         val move = composeRule.onNodeWithText("Move").assertIsFocused().fetchSemanticsNode().boundsInRoot
-        val hide = composeRule.onNodeWithText("Hide").fetchSemanticsNode().boundsInRoot
-        assertTrue(hide.bottom <= tile.top)
+        val info = composeRule.onNodeWithText("Info").fetchSemanticsNode().boundsInRoot
+        assertTrue(info.bottom <= tile.top)
         assertTrue(move.top >= screen.top)
+        assertDisplayedInOrder("Move", "Hide", "Info")
     }
 
     @Test
@@ -1489,9 +1489,9 @@ class LauncherUiTest {
         }
         composeRule.onNodeWithText("Move").assertIsFocused()
         composeRule.onRoot().performKeyInput {
-            repeat(3) { pressKey(Key.DirectionDown) }
+            repeat(4) { pressKey(Key.DirectionDown) }
         }
-        composeRule.onNodeWithText("Hide").assertIsFocused()
+        composeRule.onNodeWithText("Info").assertIsFocused()
         assertEquals(listOf("Alpha", "Bravo"), visibleAppNames())
         assertEquals(emptyList<App>(), testApplication.appLauncher.launchedApps)
     }
@@ -1589,6 +1589,72 @@ class LauncherUiTest {
         composeRule.onNodeWithText(
             "Alpha est masquée. Pour l’afficher à nouveau : Paramètres, puis Applications.",
         ).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun infoClosesTheTileMenuAndOpensTheAndroidPageOfTheApp() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
+        launchLauncher()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+
+        openInfoFromTheTileMenu()
+
+        val page = shadowOf(composeRule.activity).nextStartedActivity
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, page.action)
+        assertEquals("package:example.bravo", page.dataString)
+        composeRule.onNodeWithText("Info").assertDoesNotExist()
+        leaveAndComeBack()
+        assertEquals(listOf("Alpha", "Bravo", "Charlie"), visibleAppNames())
+        composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun uninstallingFromTheAndroidPageFocusesTheNearestTile() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
+        launchLauncher()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        openInfoFromTheTileMenu()
+
+        leaveAndComeBack {
+            testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Charlie", "charlie"))
+            composeRule.runOnUiThread { testApplication.packageChangeEvents.emit() }
+        }
+
+        assertEquals(listOf("Alpha", "Charlie"), visibleAppNames())
+        composeRule.onNodeWithContentDescription("Charlie").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun infoShowsAMessageWhenTheAndroidPageCannotOpen() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        launchLauncher()
+        shadowOf(testApplication).checkActivities(true)
+
+        openInfoFromTheTileMenu()
+
+        composeRule.onNodeWithText("Couldn't open the info page for Alpha.").assertIsDisplayed()
+        composeRule.onNodeWithText("Info").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "+fr")
+    fun frenchLocaleLocalizesInfoAndItsRefusal() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
+        launchLauncher()
+        shadowOf(testApplication).checkActivities(true)
+        longPressOk()
+        composeRule.onNodeWithText("Infos").assertIsDisplayed()
+
+        press(Key.DirectionDown, times = 2)
+        press(Key.DirectionCenter)
+
+        composeRule.onNodeWithText("Impossible d’ouvrir la page d’infos de l’application Alpha.").assertIsDisplayed()
     }
 
     @Test
@@ -2210,6 +2276,22 @@ class LauncherUiTest {
     private fun startMoveFromTheTileMenu() {
         longPressOk()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+    }
+
+    /** Opens the Tile Menu of the focused Tile and chooses Info. */
+    private fun openInfoFromTheTileMenu() {
+        longPressOk()
+        press(Key.DirectionDown, times = 2)
+        composeRule.onNodeWithText("Info").assertIsFocused()
+        press(Key.DirectionCenter)
+    }
+
+    /** Covers the Launcher with another activity, runs [meanwhile], then shows the Launcher again. */
+    private fun leaveAndComeBack(meanwhile: () -> Unit = {}) {
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        meanwhile()
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        composeRule.waitForIdle()
     }
 
     private fun closeSettingsFromApps() {

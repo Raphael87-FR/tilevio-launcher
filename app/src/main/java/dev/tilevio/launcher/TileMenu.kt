@@ -27,6 +27,7 @@ internal fun TileMenu(
     surface: Color,
     onMove: () -> Unit,
     onHide: () -> Unit,
+    onInfo: () -> Unit,
 ) {
     val moveFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -60,6 +61,9 @@ internal fun TileMenu(
         }
         SettingsRow(onClick = onHide, focusRequester = null) {
             RowLabel(stringResource(R.string.tile_menu_hide))
+        }
+        SettingsRow(onClick = onInfo, focusRequester = null) {
+            RowLabel(stringResource(R.string.tile_menu_info))
         }
     }
 }

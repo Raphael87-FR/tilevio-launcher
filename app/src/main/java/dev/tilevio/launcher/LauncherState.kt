@@ -110,6 +110,14 @@ internal class LauncherState(
         show(LauncherMessage.AppHidden(app.label))
     }
 
+    /** Closes the Tile Menu and opens Android's page for its App with [start], or says that Android refused. */
+    fun openInfo(start: (App) -> Unit) {
+        val menu = mode as? LauncherMode.TileMenu ?: return
+        val app = apps.find { app -> app.key == menu.appKey } ?: return
+        mode = LauncherMode.Tiles
+        open(LauncherMessage.AppInfoFailure(app.label)) { start(app) }
+    }
+
     /** Lifts the Tile of the Tile Menu, so that [move] carries it until [commitMove], or until [back] or [home] cancels. */
     fun startMove() {
         val menu = mode as? LauncherMode.TileMenu ?: return
@@ -190,6 +198,7 @@ private fun List<App>.inLauncherOrder(order: List<String>): List<App> {
 sealed interface LauncherMessage {
     data class LaunchFailure(val appLabel: String) : LauncherMessage
     data class AppHidden(val appLabel: String) : LauncherMessage
+    data class AppInfoFailure(val appLabel: String) : LauncherMessage
     data object WallpaperImportFailure : LauncherMessage
     data object ImagePickerFailure : LauncherMessage
     data object TvSettingsFailure : LauncherMessage

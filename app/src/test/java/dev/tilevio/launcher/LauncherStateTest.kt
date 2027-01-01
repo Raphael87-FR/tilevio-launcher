@@ -233,12 +233,13 @@ class LauncherStateTest {
     }
 
     @Test
-    fun moveAndHideDoNothingWithoutTheTileMenu() {
+    fun theTileMenuActionsDoNothingWithoutIt() {
         launchableApps.apps = listOf(app("Alpha", "alpha"))
         val state = launcherState()
 
         state.startMove()
         state.hide()
+        state.openInfo { error("No Tile Menu, so no page to open") }
         state.openSettingsLevel(SettingsLevel.Apps)
 
         assertEquals(LauncherMode.Tiles, state.mode)

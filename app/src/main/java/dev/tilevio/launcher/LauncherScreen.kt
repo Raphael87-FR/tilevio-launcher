@@ -265,6 +265,16 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 surface = panelSurface(wallpaper.displayed),
                 onMove = state::startMove,
                 onHide = state::hide,
+                onInfo = {
+                    state.openInfo { app ->
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", app.packageName, null),
+                            ),
+                        )
+                    }
+                },
             )
         }
 
@@ -283,6 +293,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                     when (message) {
                         is LauncherMessage.LaunchFailure -> stringResource(R.string.launch_failure, message.appLabel)
                         is LauncherMessage.AppHidden -> stringResource(R.string.app_hidden, message.appLabel)
+                        is LauncherMessage.AppInfoFailure -> stringResource(R.string.app_info_failure, message.appLabel)
                         LauncherMessage.WallpaperImportFailure -> stringResource(R.string.wallpaper_import_failure)
                         LauncherMessage.ImagePickerFailure -> stringResource(R.string.image_picker_failure)
                         LauncherMessage.TvSettingsFailure -> stringResource(R.string.tv_settings_failure)
