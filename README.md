@@ -7,6 +7,7 @@ A minimalist home screen for Android TV and Google TV, focused on one thing: ope
 ## Features
 
 - Icon grid of installed apps, navigable with the remote
+- Devices connected by HDMI, such as a console or a set-top box, in the same grid under the name the TV gives them: OK shows them on screen
 - Per-profile controls to show and hide Apps from settings
 - Long press on an App to move it, hide it, or open its Android page (Info) to uninstall it, stop it or clear its cache
 - Can be set as the default TV home screen
@@ -80,7 +81,7 @@ Kotlin and Jetpack Compose for TV. See [ADR 0001](docs/adr/0001-use-compose-for-
 ## Project docs
 
 - [Google Play listing](store/README.md) with French and English copy and artwork.
-- [GLOSSARY.md](GLOSSARY.md): domain vocabulary (Launcher, App, Tile, Wallpaper…)
+- [GLOSSARY.md](GLOSSARY.md): domain vocabulary (Launcher, App, Input, Tile, Wallpaper…)
 - [docs/adr/](docs/adr/): architecture decisions
 - Issues and specs are tracked in [GitHub Issues](https://github.com/Raphael87-FR/tilevio-launcher/issues)
 

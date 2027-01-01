@@ -80,6 +80,9 @@ class LauncherUiTest {
             WallpaperSelection.Solid(hue = 60, saturation = 100, lightness = 50),
             WallpaperSelection.Solid(hue = 0, saturation = 0, lightness = 50),
         )
+        val hdmi3 = Input(id = "com.example.tv/.HdmiInputService/HW4", label = "HDMI 3")
+        val console = Input(id = "com.example.tv/.HdmiInputService/HW5", label = "PlayStation 5")
+        const val ALL_APPS_HIDDEN = "All Apps are hidden. Open Settings to show an App again."
         const val EMPTY_CATALOG = "No apps available to open. Install an app and return to Tilevio."
     }
 
@@ -1251,6 +1254,23 @@ class LauncherUiTest {
     }
 
     @Test
+    fun firstTileGetsTheFocusOnceTheAppsAreLoaded() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
+        testApplication.inputSource.inputs = listOf(console)
+        val pendingIo = ArrayDeque<Runnable>()
+        testApplication.ioDispatcher = Executor { pendingIo.addLast(it) }.asCoroutineDispatcher()
+        launchLauncher()
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+
+        composeRule.runOnUiThread {
+            while (pendingIo.isNotEmpty()) pendingIo.removeFirst().run()
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+    }
+
+    @Test
     fun remoteInputOpensSettingsAndActivatesDefaultHome() {
         testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
         testApplication.defaultHomeAdapter.isHeld = false
@@ -1383,7 +1403,7 @@ class LauncherUiTest {
 
         composeRule.onNodeWithText(MOVE_HINT).assertDoesNotExist()
         assertEquals(emptyList<App>(), testApplication.appLauncher.launchedApps)
-        assertEquals(listOf("example.bravo", "example.alpha", "example.charlie"), testApplication.launcherOrderStore.packageNames)
+        assertEquals(listOf("example.bravo", "example.alpha", "example.charlie"), testApplication.launcherOrderStore.tileIds)
         composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
         composeRule.onNodeWithContentDescription("Charlie").assertIsFocused()
@@ -1421,7 +1441,7 @@ class LauncherUiTest {
         assertEquals(false, composeRule.activity.isFinishing)
         composeRule.onNodeWithText(MOVE_HINT).assertDoesNotExist()
         assertEquals(listOf("Alpha", "Bravo"), visibleAppNames())
-        assertEquals(emptyList<String>(), testApplication.launcherOrderStore.packageNames)
+        assertEquals(emptyList<String>(), testApplication.launcherOrderStore.tileIds)
         composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
     }
 
@@ -2173,6 +2193,151 @@ class LauncherUiTest {
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
         composeRule.onNodeWithContentDescription("Bravo").assertIsDisplayed().assertIsFocused()
         composeRule.onNodeWithText("Bravo").assertDoesNotExist()
+    }
+
+    @Test
+    fun inputsFollowTheAppsUnderTheirVisibleNameAndOkOpensThem() {
+        testApplication.launchableApps.apps = listOf(app("Zulu", "zulu"), app("Alpha", "alpha"))
+        testApplication.inputSource.inputs = listOf(hdmi3, console)
+        launchLauncher()
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+
+        press(Key.DirectionRight, times = 2)
+        composeRule.onNodeWithText("HDMI 3").assertIsDisplayed().assertIsFocused()
+        press(Key.DirectionRight)
+        composeRule.onNodeWithText("PlayStation 5").assertIsDisplayed().assertIsFocused()
+        press(Key.DirectionCenter)
+
+        assertEquals(listOf(console), testApplication.inputSource.openedInputs)
+        assertEquals(emptyList<App>(), testApplication.appLauncher.launchedApps)
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun refusedInputShowsAMessageAndKeepsTheFocus() {
+        testApplication.inputSource.inputs = listOf(console)
+        testApplication.inputSource.succeeds = false
+        launchLauncher()
+
+        press(Key.DirectionCenter)
+
+        composeRule.onNodeWithText("Couldn't open PlayStation 5.").assertIsDisplayed()
+        composeRule.onNodeWithText("PlayStation 5").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "+fr")
+    fun frenchLocaleLocalizesTheRefusalOfAnInput() {
+        testApplication.inputSource.inputs = listOf(console)
+        testApplication.inputSource.succeeds = false
+        launchLauncher()
+
+        press(Key.DirectionCenter)
+
+        composeRule.onNodeWithText("Impossible d’ouvrir PlayStation 5.").assertIsDisplayed()
+    }
+
+    @Test
+    fun longPressOnAnInputDoesNothing() {
+        testApplication.inputSource.inputs = listOf(console)
+        launchLauncher()
+
+        longPressOk()
+
+        composeRule.onNodeWithText("Move").assertDoesNotExist()
+        composeRule.onNodeWithText("PlayStation 5").assertIsFocused()
+        assertEquals(emptyList<Input>(), testApplication.inputSource.openedInputs)
+    }
+
+    @Test
+    fun homeFromAnInputReturnsTheFocusToItsTile() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
+        testApplication.inputSource.inputs = listOf(hdmi3, console)
+        launchLauncher()
+        press(Key.DirectionRight, times = 2)
+        press(Key.DirectionCenter)
+
+        leaveAndComeBack(meanwhile = ::pressHome)
+
+        composeRule.onNodeWithText("PlayStation 5").assertIsFocused()
+    }
+
+    @Test
+    fun pluggingAndUnpluggingUpdatesTheGridAndKeepsAValidFocus() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
+        launchLauncher()
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+
+        changeInputs(hdmi3, console)
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+        press(Key.DirectionRight)
+        composeRule.onNodeWithText("HDMI 3").assertIsFocused()
+
+        changeInputs(console)
+        composeRule.onNodeWithText("HDMI 3").assertDoesNotExist()
+        composeRule.onNodeWithText("PlayStation 5").assertIsFocused()
+
+        changeInputs()
+        composeRule.onNodeWithText("PlayStation 5").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+    }
+
+    @Test
+    fun pluggingADeviceLeavesTheFocusOnTheGear() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
+        launchLauncher()
+        press(Key.DirectionUp)
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+
+        changeInputs(console)
+
+        composeRule.onNodeWithText("PlayStation 5").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+        press(Key.DirectionDown)
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun emptyStatesAppearOnlyWithoutAVisibleAppOrInput() {
+        testApplication.inputSource.inputs = listOf(console)
+        launchLauncher()
+        composeRule.onNodeWithText(EMPTY_CATALOG).assertDoesNotExist()
+        composeRule.onNodeWithText("PlayStation 5").assertIsFocused()
+
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
+        testApplication.appVisibilityStore.setHidden("example.alpha", hidden = true)
+        launchLauncher()
+        composeRule.onNodeWithText(ALL_APPS_HIDDEN).assertDoesNotExist()
+        composeRule.onNodeWithText("PlayStation 5").assertIsFocused()
+
+        changeInputs()
+        composeRule.onNodeWithText(ALL_APPS_HIDDEN).assertIsDisplayed()
+
+        testApplication.launchableApps.apps = emptyList()
+        changeInputs()
+        composeRule.onNodeWithText(EMPTY_CATALOG).assertIsDisplayed()
+    }
+
+    @Test
+    fun inputNameAndSymbolAreWhiteOnADarkWallpaperAndDarkOnALightOne() {
+        testApplication.inputSource.inputs = listOf(console)
+        for ((wallpaper, foreground) in listOf(Color.BLACK to Color.WHITE, Color.WHITE to DARK_FOREGROUND)) {
+            storeImageWallpaper(wallpaper)
+            launchLauncher()
+            composeRule.onNodeWithContentDescription("Settings").requestFocus()
+            val tile = composeRule.onNodeWithText("PlayStation 5").fetchSemanticsNode().boundsInRoot
+
+            assertTrue(foreground in pixelsIn(tile.copy(bottom = tile.center.y)))
+            assertTrue(foreground in pixelsIn(tile.copy(top = tile.center.y)))
+        }
+    }
+
+    /** Plugs or unplugs devices so that only [inputs] remain, while the Launcher is open. */
+    private fun changeInputs(vararg inputs: Input) {
+        testApplication.inputSource.inputs = inputs.toList()
+        composeRule.runOnUiThread { testApplication.inputSource.emit() }
+        composeRule.waitForIdle()
     }
 
     private fun openWallpaperLevel(entryLabel: String = "Wallpaper") {

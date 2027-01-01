@@ -494,6 +494,7 @@ fun SettingsAction(
     focusRequester: FocusRequester,
     /** The color of the gear and its focus frame, legible on the Wallpaper. */
     foreground: Color,
+    onFocused: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
@@ -507,6 +508,7 @@ fun SettingsAction(
                 onActivate = onClick,
                 focusStyle = { focused -> controlFrame(highlighted = focused, foreground = foreground) },
                 focusRequester = focusRequester,
+                onFocusChange = { focused -> if (focused) onFocused() },
                 mergeDescendants = true,
                 enabled = enabled,
             )

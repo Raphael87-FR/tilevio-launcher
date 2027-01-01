@@ -22,7 +22,7 @@ class SharedPreferencesLauncherOrderStoreTest {
 
     @Test
     fun freshStoreHasNoLauncherOrder() {
-        assertEquals(emptyList<String>(), SharedPreferencesLauncherOrderStore(context).packageNames)
+        assertEquals(emptyList<String>(), SharedPreferencesLauncherOrderStore(context).tileIds)
     }
 
     @Test
@@ -33,6 +33,6 @@ class SharedPreferencesLauncherOrderStoreTest {
 
         val restoredStore = SharedPreferencesLauncherOrderStore(context)
 
-        assertEquals(listOf("example.zulu", "example.alpha", "example.bravo"), restoredStore.packageNames)
+        assertEquals(listOf("example.zulu", "example.alpha", "example.bravo"), restoredStore.tileIds)
     }
 }

@@ -7,20 +7,20 @@ import kotlinx.coroutines.Dispatchers
 
 data class App(
     val componentName: ComponentName,
-    val label: String,
+    override val label: String,
     val icon: Bitmap,
     val banner: Bitmap? = null,
     val lastUpdateTime: Long = 0,
-) {
-    val key: String
+) : Tile {
+    override val key: String
         get() = componentName.flattenToString()
 
-    /**
-     * The identity to store, as Hidden Apps and Launcher order do.
-     * Unlike [key], stays the same when an update changes the activity that opens the App.
-     */
     val packageName: String
         get() = componentName.packageName
+
+    /** Unlike [key], stays the same when an update changes the activity that opens the App. */
+    override val id: String
+        get() = packageName
 }
 
 /** Installed Apps other than Tilevio itself, one per package. */
@@ -36,6 +36,7 @@ fun interface AppLauncher {
 data class LauncherDependencies(
     val launchableApps: LaunchableApps,
     val appLauncher: AppLauncher,
+    val inputSource: InputSource,
     val appVisibilityStore: AppVisibilityStore,
     val launcherOrderStore: LauncherOrderStore,
     val packageChangeEvents: PackageChangeEvents,

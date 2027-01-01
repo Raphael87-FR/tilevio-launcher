@@ -1,10 +1,14 @@
 package dev.tilevio.launcher
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -19,21 +23,25 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 
 @Composable
-fun AppTile(
-    app: App,
+internal fun LauncherTile(
+    tile: Tile,
     focusRequester: FocusRequester,
     onFocused: () -> Unit,
     onOpen: () -> Unit,
@@ -57,29 +65,63 @@ fun AppTile(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Image(
-            bitmap = (app.banner ?: app.icon).asImageBitmap(),
-            contentDescription = app.label,
-            contentScale = if (app.banner == null) ContentScale.Inside else ContentScale.Fit,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(TileGeometry.ASPECT_RATIO)
-                .clip(RoundedCornerShape(RemoteTokens.TileCornerRadius))
-                .onGloballyPositioned { coordinates -> bounds = coordinates.boundsInRoot() }
-                .focusProperties { if (upFocusRequester != null) up = upFocusRequester }
-                .remoteInteractive(
-                    onActivate = onOpen,
-                    focusStyle = { focused -> tileFocusOutline(focused, foreground) },
-                    focusRequester = focusRequester,
-                    onFocusChange = { focused -> if (focused) onFocused() },
-                    enabled = enabled,
-                    onLongActivate = { onOpenMenu(bounds) },
-                ),
-        )
+        val tileModifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(TileGeometry.ASPECT_RATIO)
+            .clip(RoundedCornerShape(RemoteTokens.TileCornerRadius))
+            .onGloballyPositioned { coordinates -> bounds = coordinates.boundsInRoot() }
+            .focusProperties { if (upFocusRequester != null) up = upFocusRequester }
+            .remoteInteractive(
+                onActivate = onOpen,
+                focusStyle = { focused -> tileFocusOutline(focused, foreground) },
+                focusRequester = focusRequester,
+                onFocusChange = { focused -> if (focused) onFocused() },
+                mergeDescendants = true,
+                enabled = enabled,
+                onLongActivate = { onOpenMenu(bounds) },
+            )
+        when (tile) {
+            is App -> AppArtwork(tile, tileModifier)
+            is Input -> InputNameplate(tile, foreground, tileModifier)
+        }
         if (lifted) {
             MoveArrow("‹", foreground, Modifier.align(Alignment.CenterStart).offset(x = -MoveArrowOffset))
             MoveArrow("›", foreground, Modifier.align(Alignment.CenterEnd).offset(x = MoveArrowOffset))
         }
+    }
+}
+
+/** The App's banner, or else its icon centered on transparent space. */
+@Composable
+private fun AppArtwork(app: App, modifier: Modifier) {
+    Image(
+        bitmap = (app.banner ?: app.icon).asImageBitmap(),
+        contentDescription = app.label,
+        contentScale = if (app.banner == null) ContentScale.Inside else ContentScale.Fit,
+        modifier = modifier,
+    )
+}
+
+/** An HDMI symbol above the Input's name, which is also what accessibility services announce. */
+@Composable
+private fun InputNameplate(input: Input, foreground: Color, modifier: Modifier) {
+    Column(
+        modifier = modifier.padding(horizontal = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_hdmi),
+            contentDescription = null,
+            modifier = Modifier.size(32.dp),
+            colorFilter = ColorFilter.tint(foreground),
+        )
+        BasicText(
+            text = input.label,
+            style = TextStyle(color = foreground, fontSize = 16.sp, textAlign = TextAlign.Center),
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 2,
+        )
     }
 }
 

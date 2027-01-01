@@ -27,6 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 class LauncherStateTest {
     private val launchableApps = FakeLaunchableApps()
     private val appLauncher = FakeAppLauncher()
+    private val inputSource = FakeInputSource()
     private val appVisibilityStore = FakeAppVisibilityStore()
     private val launcherOrderStore = FakeLauncherOrderStore()
     private val packageChangeEvents = FakePackageChangeEvents()
@@ -49,7 +50,7 @@ class LauncherStateTest {
 
         val state = launcherState()
 
-        assertEquals(listOf("Alpha", "Bravo", "Zulu"), state.visibleApps.map(App::label))
+        assertEquals(listOf("Alpha", "Bravo", "Zulu"), state.visibleTiles.map(Tile::label))
     }
 
     @Test
@@ -64,7 +65,7 @@ class LauncherStateTest {
 
         val state = launcherState()
 
-        assertEquals(listOf("Zulu", "Bravo", "Alpha", "Charlie"), state.visibleApps.map(App::label))
+        assertEquals(listOf("Zulu", "Bravo", "Alpha", "Charlie"), state.visibleTiles.map(Tile::label))
     }
 
     @Test
@@ -77,14 +78,14 @@ class LauncherStateTest {
         state.move(1)
         state.move(TileGeometry.COLUMN_COUNT)
 
-        assertEquals("bcdefga".map { letter -> "App $letter" }, state.visibleApps.map(App::label))
-        assertEquals(appA.key, (state.mode as LauncherMode.Move).appKey)
-        assertEquals(emptyList<String>(), launcherOrderStore.packageNames)
+        assertEquals("bcdefga".map { letter -> "App $letter" }, state.visibleTiles.map(Tile::label))
+        assertEquals(appA.key, (state.mode as LauncherMode.Move).tileKey)
+        assertEquals(emptyList<String>(), launcherOrderStore.tileIds)
 
         state.commitMove()
 
         assertEquals(LauncherMode.Tiles, state.mode)
-        assertEquals("bcdefga".map { letter -> "example.$letter" }, launcherOrderStore.packageNames)
+        assertEquals("bcdefga".map { letter -> "example.$letter" }, launcherOrderStore.tileIds)
     }
 
     @Test
@@ -97,7 +98,7 @@ class LauncherStateTest {
         state.commitMove()
 
         assertEquals(LauncherMode.Tiles, state.mode)
-        assertEquals(emptyList<String>(), launcherOrderStore.packageNames)
+        assertEquals(emptyList<String>(), launcherOrderStore.tileIds)
     }
 
     @Test
@@ -107,11 +108,11 @@ class LauncherStateTest {
         state.startMoveOf(state.apps[1])
 
         state.move(-TileGeometry.COLUMN_COUNT)
-        assertEquals(listOf("Bravo", "Alpha", "Charlie"), state.visibleApps.map(App::label))
+        assertEquals(listOf("Bravo", "Alpha", "Charlie"), state.visibleTiles.map(Tile::label))
         state.move(TileGeometry.COLUMN_COUNT)
-        assertEquals(listOf("Alpha", "Charlie", "Bravo"), state.visibleApps.map(App::label))
+        assertEquals(listOf("Alpha", "Charlie", "Bravo"), state.visibleTiles.map(Tile::label))
         state.move(1)
-        assertEquals(listOf("Alpha", "Charlie", "Bravo"), state.visibleApps.map(App::label))
+        assertEquals(listOf("Alpha", "Charlie", "Bravo"), state.visibleTiles.map(Tile::label))
     }
 
     @Test
@@ -129,10 +130,10 @@ class LauncherStateTest {
         state.move(1)
         state.commitMove()
 
-        assertEquals(listOf("Charlie", "Alpha", "Delta"), state.visibleApps.map(App::label))
-        assertEquals(listOf("example.charlie", "example.bravo", "example.alpha", "example.delta"), launcherOrderStore.packageNames)
+        assertEquals(listOf("Charlie", "Alpha", "Delta"), state.visibleTiles.map(Tile::label))
+        assertEquals(listOf("example.charlie", "example.bravo", "example.alpha", "example.delta"), launcherOrderStore.tileIds)
         state.setHidden(state.hiddenApps.single(), hidden = false)
-        assertEquals(listOf("Charlie", "Bravo", "Alpha", "Delta"), state.visibleApps.map(App::label))
+        assertEquals(listOf("Charlie", "Bravo", "Alpha", "Delta"), state.visibleTiles.map(Tile::label))
     }
 
     @Test
@@ -146,8 +147,8 @@ class LauncherStateTest {
         state.back()
 
         assertEquals(LauncherMode.Tiles, state.mode)
-        assertEquals(listOf("Charlie", "Alpha", "Bravo"), state.visibleApps.map(App::label))
-        assertEquals(listOf("example.charlie"), launcherOrderStore.packageNames)
+        assertEquals(listOf("Charlie", "Alpha", "Bravo"), state.visibleTiles.map(Tile::label))
+        assertEquals(listOf("example.charlie"), launcherOrderStore.tileIds)
     }
 
     @Test
@@ -159,11 +160,38 @@ class LauncherStateTest {
         launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Delta", "delta"))
         packageChangeEvents.emit()
 
-        assertEquals(listOf("Delta", "Bravo", "Alpha"), state.visibleApps.map(App::label))
+        assertEquals(listOf("Delta", "Bravo", "Alpha"), state.visibleTiles.map(Tile::label))
         state.startMoveOf(state.apps.last())
         state.move(-1)
         state.commitMove()
-        assertEquals(listOf("example.delta", "example.alpha", "example.bravo"), launcherOrderStore.packageNames)
+        assertEquals(listOf("example.delta", "example.alpha", "example.bravo"), launcherOrderStore.tileIds)
+    }
+
+    @Test
+    fun anAppCanBeMovedAmongTheInputsWhichOtherwiseFollowTheAppsInTheirOwnOrder() {
+        launchableApps.apps = listOf(app("Zulu", "zulu"), app("Alpha", "alpha"))
+        inputSource.inputs = listOf(Input("tv/.Hdmi/HW2", "Xbox"), Input("tv/.Hdmi/HW3", "Decoder"))
+        val state = launcherState()
+        assertEquals(listOf("Alpha", "Zulu", "Xbox", "Decoder"), state.visibleTiles.map(Tile::label))
+
+        state.startMoveOf(state.apps.last())
+        state.move(1)
+        state.commitMove()
+
+        assertEquals(listOf("Alpha", "Xbox", "Zulu", "Decoder"), state.visibleTiles.map(Tile::label))
+        assertEquals(listOf("example.alpha", "tv/.Hdmi/HW2", "example.zulu", "tv/.Hdmi/HW3"), launcherOrderStore.tileIds)
+    }
+
+    @Test
+    fun inputsAreNoLongerWatchedOnceTheCatalogIsNot() {
+        val state = launcherState(watch = false)
+        val stopWatching = state.watchCatalog()
+
+        stopWatching()
+        inputSource.inputs = listOf(Input("tv/.Hdmi/HW2", "Xbox"))
+        inputSource.emit()
+
+        assertEquals(emptyList<Tile>(), state.tiles)
     }
 
     @Test
@@ -179,7 +207,7 @@ class LauncherStateTest {
         packageChangeEvents.emit()
 
         assertEquals(LauncherMode.Tiles, state.mode)
-        assertEquals(listOf("Alpha", "Bravo", "Charlie"), state.visibleApps.map(App::label))
+        assertEquals(listOf("Alpha", "Bravo", "Charlie"), state.visibleTiles.map(Tile::label))
     }
 
     @Test
@@ -216,7 +244,7 @@ class LauncherStateTest {
         state.home()
         state.startMoveOf(alpha)
         state.openTileMenu(bravo, anchor)
-        assertEquals(alpha.key, (state.mode as LauncherMode.Move).appKey)
+        assertEquals(alpha.key, (state.mode as LauncherMode.Move).tileKey)
     }
 
     @Test
@@ -255,7 +283,7 @@ class LauncherStateTest {
         state.hide()
 
         assertEquals(LauncherMode.Tiles, state.mode)
-        assertEquals(listOf("Bravo"), state.visibleApps.map(App::label))
+        assertEquals(listOf("Bravo"), state.visibleTiles.map(Tile::label))
         assertEquals(LauncherMessage.AppHidden("Alpha"), state.message)
     }
 
@@ -334,8 +362,8 @@ class LauncherStateTest {
         state.move(1)
         state.home()
         assertEquals(LauncherMode.Tiles, state.mode)
-        assertEquals(listOf("Alpha", "Bravo"), state.visibleApps.map(App::label))
-        assertEquals(emptyList<String>(), launcherOrderStore.packageNames)
+        assertEquals(listOf("Alpha", "Bravo"), state.visibleTiles.map(Tile::label))
+        assertEquals(emptyList<String>(), launcherOrderStore.tileIds)
     }
 
     @Test
@@ -389,13 +417,13 @@ class LauncherStateTest {
 
         state.setHidden(alpha, hidden = true)
 
-        assertEquals(listOf("Bravo"), state.visibleApps.map(App::label))
+        assertEquals(listOf("Bravo"), state.visibleTiles.map(Tile::label))
         assertEquals(listOf("Alpha"), state.hiddenApps.map(App::label))
         assertEquals(setOf("example.alpha"), appVisibilityStore.hiddenPackageNames)
 
         state.setHidden(alpha, hidden = false)
 
-        assertEquals(listOf("Alpha", "Bravo"), state.visibleApps.map(App::label))
+        assertEquals(listOf("Alpha", "Bravo"), state.visibleTiles.map(Tile::label))
         assertEquals(emptyList<App>(), state.hiddenApps)
     }
 
@@ -412,7 +440,7 @@ class LauncherStateTest {
         launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
         packageChangeEvents.emit()
 
-        assertEquals(listOf("Bravo"), state.visibleApps.map(App::label))
+        assertEquals(listOf("Bravo"), state.visibleTiles.map(Tile::label))
         assertEquals(listOf("Alpha"), state.hiddenApps.map(App::label))
     }
 
@@ -423,7 +451,7 @@ class LauncherStateTest {
 
         val state = launcherState()
 
-        assertEquals(listOf("Alpha"), state.visibleApps.map(App::label))
+        assertEquals(listOf("Alpha"), state.visibleTiles.map(Tile::label))
         assertEquals(listOf("Bravo"), state.hiddenApps.map(App::label))
     }
 
@@ -525,10 +553,11 @@ class LauncherStateTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(milliseconds))
     }
 
-    private fun launcherState() = LauncherState(
+    private fun launcherState(watch: Boolean = true) = LauncherState(
         dependencies = LauncherDependencies(
             launchableApps = launchableApps,
             appLauncher = appLauncher,
+            inputSource = inputSource,
             appVisibilityStore = appVisibilityStore,
             launcherOrderStore = launcherOrderStore,
             packageChangeEvents = packageChangeEvents,
@@ -537,7 +566,7 @@ class LauncherStateTest {
             ioDispatcher = Dispatchers.Unconfined,
         ),
         scope = scope,
-    ).also { state -> state.watchCatalog() }
+    ).also { state -> if (watch) state.watchCatalog() }
 
     private fun app(label: String, packageSuffix: String): App {
         val packageName = "example.$packageSuffix"
