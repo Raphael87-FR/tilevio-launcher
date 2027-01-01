@@ -264,6 +264,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
         }
 
         if (mode is LauncherMode.TileMenu) {
+            val isInput = tiles.any { tile -> tile.key == mode.tileKey && tile is Input }
             TileMenu(
                 anchor = mode.anchor,
                 surface = panelSurface(wallpaper.displayed),
@@ -278,7 +279,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                             ),
                         )
                     }
-                },
+                }.takeUnless { isInput },
             )
         }
 
@@ -297,7 +298,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                     when (message) {
                         is LauncherMessage.LaunchFailure -> stringResource(R.string.launch_failure, message.appLabel)
                         is LauncherMessage.InputFailure -> stringResource(R.string.input_failure, message.inputLabel)
-                        is LauncherMessage.AppHidden -> stringResource(R.string.app_hidden, message.appLabel)
+                        is LauncherMessage.TileHidden -> stringResource(R.string.tile_hidden, message.tileLabel)
                         is LauncherMessage.AppInfoFailure -> stringResource(R.string.app_info_failure, message.appLabel)
                         LauncherMessage.WallpaperImportFailure -> stringResource(R.string.wallpaper_import_failure)
                         LauncherMessage.ImagePickerFailure -> stringResource(R.string.image_picker_failure)

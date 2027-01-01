@@ -9,6 +9,12 @@ data class Input(
         get() = id
 }
 
+/**
+ * Whether a stored Tile id is an Input's rather than an App's, even when neither is there any more: an Input's contains
+ * the component of the TV service that lists it, and a package name never contains a slash.
+ */
+internal fun isInputId(tileId: String): Boolean = '/' in tileId
+
 /** The TV's Inputs. There are none when the device has no HDMI input or does not let Tilevio read them. */
 interface InputSource {
     /** One Input per HDMI port with a device connected, in standby or not, ordered by port. */

@@ -2238,15 +2238,116 @@ class LauncherUiTest {
     }
 
     @Test
-    fun longPressOnAnInputDoesNothing() {
+    @Config(qualifiers = "+en")
+    fun tileMenuOfAnInputListsMoveAndHideOnly() {
         testApplication.inputSource.inputs = listOf(console)
         launchLauncher()
 
         longPressOk()
 
-        composeRule.onNodeWithText("Move").assertDoesNotExist()
-        composeRule.onNodeWithText("PlayStation 5").assertIsFocused()
+        composeRule.onNodeWithText("Move").assertIsFocused()
+        composeRule.onNodeWithText("Hide").assertIsDisplayed()
+        composeRule.onNodeWithText("Info").assertDoesNotExist()
         assertEquals(emptyList<Input>(), testApplication.inputSource.openedInputs)
+    }
+
+    @Test
+    fun movedInputKeepsItsPlaceAfterAnUnplugAndARestart() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        testApplication.inputSource.inputs = listOf(console)
+        launchLauncher()
+        press(Key.DirectionRight, times = 2)
+        startMoveFromTheTileMenu()
+        press(Key.DirectionLeft)
+        press(Key.DirectionCenter)
+        composeRule.onNodeWithText("PlayStation 5").assertIsFocused()
+
+        changeInputs()
+        composeRule.activity.recreate()
+        composeRule.waitForIdle()
+        changeInputs(console)
+
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+        press(Key.DirectionRight)
+        composeRule.onNodeWithText("PlayStation 5").assertIsFocused()
+        press(Key.DirectionRight)
+        composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun hiddenInputIsCountedAndShownAgainFromTheAppsLevel() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        testApplication.inputSource.inputs = listOf(console)
+        testApplication.launcherOrderStore.store(listOf("example.alpha", console.id, "example.bravo"))
+        launchLauncher()
+        press(Key.DirectionRight)
+        longPressOk()
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+
+        composeRule.onNodeWithText("PlayStation 5").assertDoesNotExist()
+        composeRule.onNodeWithText("PlayStation 5 is hidden. To show it again: Settings, then Apps.").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
+        openSettings()
+        composeRule.onNodeWithText("1 hidden app").assertIsDisplayed()
+        openApps()
+        assertDisplayedInOrder("Alpha", "PlayStation 5", "Bravo")
+        press(Key.DirectionDown)
+        composeRule.onNodeWithText("PlayStation 5").assertIsFocused().assert(visibilityState("Hidden", shown = false))
+        press(Key.DirectionCenter)
+
+        // The Tile, behind the panel, has the same text as the row.
+        composeRule.onNode(hasText("PlayStation 5") and visibilityState("Shown", shown = true)).assertIsFocused()
+        closeSettingsFromApps()
+        composeRule.onNodeWithText("PlayStation 5").assertIsDisplayed()
+    }
+
+    @Test
+    fun unpluggingTheInputOfTheTileMenuFocusesTheNearestTile() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        testApplication.inputSource.inputs = listOf(console)
+        launchLauncher()
+        press(Key.DirectionRight, times = 2)
+        longPressOk()
+
+        changeInputs()
+
+        composeRule.onNodeWithText("Move").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun unpluggingTheMovedInputFocusesTheNearestTile() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        testApplication.inputSource.inputs = listOf(console)
+        launchLauncher()
+        press(Key.DirectionRight, times = 2)
+        startMoveFromTheTileMenu()
+        press(Key.DirectionLeft)
+
+        changeInputs()
+
+        composeRule.onNodeWithText("Arrows to move, OK to confirm, Back to cancel").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
+        press(Key.DirectionLeft)
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+    }
+
+    @Test
+    fun unpluggingTheInputFocusedInTheAppsLevelFocusesTheNearestRow() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        testApplication.inputSource.inputs = listOf(console)
+        launchLauncher()
+        openSettings()
+        openApps()
+        press(Key.DirectionDown, times = 2)
+        composeRule.onNode(hasText("PlayStation 5") and isOn()).assertIsFocused()
+
+        changeInputs()
+
+        composeRule.onNode(hasText("Bravo") and isOn()).assertIsFocused()
     }
 
     @Test

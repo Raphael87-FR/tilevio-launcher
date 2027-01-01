@@ -2,7 +2,7 @@ package dev.tilevio.launcher
 
 /**
  * Remembers which Tile had the remote focus, and derives from the Launcher order which one gets it back.
- * Orders given to it include the Hidden Apps, so that a Hidden App still has a place among the Tiles.
+ * Orders given to it include the hidden Tiles, so that each still has a place among the Tiles.
  */
 internal class FocusMemory {
     private var lastFocusedId: String? = null
