@@ -1254,6 +1254,23 @@ class LauncherUiTest {
     }
 
     @Test
+    fun firstTileGetsTheFocusOnceTheAppsAreLoaded() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
+        testApplication.inputSource.inputs = listOf(console)
+        val pendingIo = ArrayDeque<Runnable>()
+        testApplication.ioDispatcher = Executor { pendingIo.addLast(it) }.asCoroutineDispatcher()
+        launchLauncher()
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+
+        composeRule.runOnUiThread {
+            while (pendingIo.isNotEmpty()) pendingIo.removeFirst().run()
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+    }
+
+    @Test
     fun remoteInputOpensSettingsAndActivatesDefaultHome() {
         testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
         testApplication.defaultHomeAdapter.isHeld = false
@@ -2262,6 +2279,21 @@ class LauncherUiTest {
 
         changeInputs()
         composeRule.onNodeWithText("PlayStation 5").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+    }
+
+    @Test
+    fun pluggingADeviceLeavesTheFocusOnTheGear() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
+        launchLauncher()
+        press(Key.DirectionUp)
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+
+        changeInputs(console)
+
+        composeRule.onNodeWithText("PlayStation 5").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
+        press(Key.DirectionDown)
         composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
     }
 

@@ -98,7 +98,7 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - An Input has no artwork: center a 32dp HDMI symbol above its name, both in `foreground-on-wallpaper`. This is the only Tile with visible text.
 - Keep the 16:9 shape, focus outline and transparent surface of any other Tile.
 - The name is the one set in the TV Settings, else the device's, else the port's. Accessibility services announce it.
-- Inputs follow the Apps, ordered by port. A long press does nothing yet.
+- Until the first move, Inputs follow the Apps, ordered by port. A long press does nothing yet.
 
 ### Tile Menu
 

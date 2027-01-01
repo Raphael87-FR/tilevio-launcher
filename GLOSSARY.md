@@ -28,7 +28,7 @@ The visual representation of an App or an Input in the Launcher. An App's Tile d
 _Avoid_: vignette
 
 **Launcher order**:
-The order of the Tiles, set by moving them from the Tile Menu. Until the first move, Apps come first, alphabetically, then the Inputs by port; a newly installed App joins the end, and a Hidden App keeps its place.
+The order of the Tiles, set by moving them from the Tile Menu. Until the first move, Apps come first, alphabetically, then the Inputs by port; a newly installed App or newly connected Input joins the end, and a Hidden App keeps its place.
 _Avoid_: custom order, sort order
 
 **Tile Menu**:

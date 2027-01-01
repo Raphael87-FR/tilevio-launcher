@@ -13,15 +13,15 @@ class SharedPreferencesLauncherOrderStore(context: Context) : LauncherOrderStore
     private val preferences = context.getSharedPreferences("launcher-order", Context.MODE_PRIVATE)
 
     override val tileIds: List<String>
-        get() = preferences.getString(PACKAGE_NAMES, null)?.split(SEPARATOR).orEmpty()
+        get() = preferences.getString(TILE_IDS, null)?.split(SEPARATOR).orEmpty()
 
     override fun store(tileIds: List<String>) {
         // A string set would not keep the order; a Tile id never contains a line break.
-        preferences.edit().putString(PACKAGE_NAMES, tileIds.joinToString(SEPARATOR)).apply()
+        preferences.edit().putString(TILE_IDS, tileIds.joinToString(SEPARATOR)).apply()
     }
 
     private companion object {
-        const val PACKAGE_NAMES = "package-names"
+        const val TILE_IDS = "package-names"
         const val SEPARATOR = "\n"
     }
 }

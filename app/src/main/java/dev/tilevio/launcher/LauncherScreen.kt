@@ -108,6 +108,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     val gridState = rememberLazyGridState()
     val focusRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
     val settingsFocusRequester = remember { FocusRequester() }
+    var arrowHeld by remember { mutableStateOf(false) }
     val tiles = state.tiles
     SideEffect {
         focusMemory.onLauncherOrder(tiles)
@@ -135,6 +136,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
         modifier = Modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
+                arrowHeld = event.type == KeyEventType.KeyDown && event.key in arrowKeys
                 // While a Tile is lifted, the arrows move it instead of the focus, and OK keeps its new place.
                 if (state.mode !is LauncherMode.Move) return@onPreviewKeyEvent false
                 val offset = when (event.key) {
@@ -189,6 +191,8 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                     onClick = state::openSettings,
                     focusRequester = settingsFocusRequester,
                     foreground = foreground,
+                    // Compose also focuses the gear by itself when nothing else has the focus: only an arrow chooses it.
+                    onFocused = { if (arrowHeld) focusMemory.preferGear() },
                     enabled = !isOverlayVisible,
                     modifier = Modifier.focusProperties {
                         val key = focusMemory.nearestTile(visibleTiles)?.key ?: return@focusProperties
@@ -305,6 +309,8 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
         }
     }
 }
+
+private val arrowKeys = setOf(Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown)
 
 /** A short text at the bottom of the Launcher: a message or the move hint. */
 @Composable
