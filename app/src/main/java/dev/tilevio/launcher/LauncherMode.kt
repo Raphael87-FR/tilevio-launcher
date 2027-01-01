@@ -7,11 +7,11 @@ internal sealed interface LauncherMode {
     /** The Tiles and the settings gear. */
     data object Tiles : LauncherMode
 
-    /** The Tile Menu of an App, by its key, opened under [anchor], the bounds of its Tile in the root. */
-    data class TileMenu(val appKey: String, val anchor: Rect) : LauncherMode
+    /** The Tile Menu of a Tile, by its key, opened under [anchor], its bounds in the root. */
+    data class TileMenu(val tileKey: String, val anchor: Rect) : LauncherMode
 
-    /** The place of an App's Tile. [order] is the Launcher order so far, stored only when the move is committed. */
-    data class Move(val appKey: String, val order: List<String>) : LauncherMode
+    /** The place of a Tile, by its key. [order] is the Launcher order so far, stored only when the move is committed. */
+    data class Move(val tileKey: String, val order: List<String>) : LauncherMode
 
     /** Settings at [level]. [returnedFrom] is the deeper level that Back, or a saved color, just left, if any. */
     data class Settings(val level: SettingsLevel, val returnedFrom: SettingsLevel? = null) : LauncherMode

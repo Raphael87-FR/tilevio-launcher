@@ -1,24 +1,24 @@
 package dev.tilevio.launcher
 
 /**
- * Remembers which App's Tile had the remote focus, and derives from the Launcher order which Tile gets it back.
+ * Remembers which Tile had the remote focus, and derives from the Launcher order which one gets it back.
  * Orders given to it include the Hidden Apps, so that a Hidden App still has a place among the Tiles.
  */
 internal class FocusMemory {
-    private var lastFocusedPackageName: String? = null
-    /** The package names of the latest Launcher order that has the last focused App, which may be uninstalled since. */
+    private var lastFocusedId: String? = null
+    /** The ids of the latest Launcher order that has the last focused Tile, which may have gone away since. */
     private var order: List<String> = emptyList()
     private var prefersGear = false
 
-    fun onTileFocused(app: App, apps: List<App>) {
-        lastFocusedPackageName = app.packageName
-        order = apps.map { it.packageName }
+    fun onTileFocused(tile: Tile, tiles: List<Tile>) {
+        lastFocusedId = tile.id
+        order = tiles.map { it.id }
         prefersGear = false
     }
 
-    fun onLauncherOrder(apps: List<App>) {
-        val packageNames = apps.map { it.packageName }
-        if (lastFocusedPackageName in packageNames) order = packageNames
+    fun onLauncherOrder(tiles: List<Tile>) {
+        val ids = tiles.map { it.id }
+        if (lastFocusedId in ids) order = ids
     }
 
     /** Sends the focus to the settings gear until a Tile gains it. */
@@ -26,19 +26,19 @@ internal class FocusMemory {
         prefersGear = true
     }
 
-    /** The App whose Tile gets the focus back, or null for the settings gear. */
-    fun target(visibleApps: List<App>): App? = if (prefersGear) null else nearestTile(visibleApps)
+    /** The Tile that gets the focus back, or null for the settings gear. */
+    fun target(visibleTiles: List<Tile>): Tile? = if (prefersGear) null else nearestTile(visibleTiles)
 
     /**
-     * The last focused App if it is among [visibleApps], or else the one that follows its place, or else the one
-     * that precedes it. The first App when no Tile had the focus yet.
+     * The last focused Tile if it is among [visibleTiles], or else the one that follows its place, or else the one
+     * that precedes it. The first Tile when no Tile had the focus yet.
      */
-    fun nearestTile(visibleApps: List<App>): App? {
-        val byPackageName = visibleApps.associateBy { it.packageName }
-        val place = order.indexOf(lastFocusedPackageName)
-        if (place < 0) return visibleApps.firstOrNull()
-        return order.drop(place).firstNotNullOfOrNull(byPackageName::get)
-            ?: order.take(place).asReversed().firstNotNullOfOrNull(byPackageName::get)
-            ?: visibleApps.firstOrNull()
+    fun nearestTile(visibleTiles: List<Tile>): Tile? {
+        val byId = visibleTiles.associateBy { it.id }
+        val place = order.indexOf(lastFocusedId)
+        if (place < 0) return visibleTiles.firstOrNull()
+        return order.drop(place).firstNotNullOfOrNull(byId::get)
+            ?: order.take(place).asReversed().firstNotNullOfOrNull(byId::get)
+            ?: visibleTiles.firstOrNull()
     }
 }

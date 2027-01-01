@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 class TestTilevioApplication : TilevioApplication() {
     val launchableApps = FakeLaunchableApps()
     val appLauncher = FakeAppLauncher()
+    val inputSource = FakeInputSource()
     val appVisibilityStore = FakeAppVisibilityStore()
     val launcherOrderStore = FakeLauncherOrderStore()
     val packageChangeEvents = FakePackageChangeEvents()
@@ -20,6 +21,7 @@ class TestTilevioApplication : TilevioApplication() {
         LauncherDependencies(
             launchableApps = launchableApps,
             appLauncher = appLauncher,
+            inputSource = inputSource,
             appVisibilityStore = appVisibilityStore,
             launcherOrderStore = launcherOrderStore,
             packageChangeEvents = packageChangeEvents,
@@ -35,6 +37,7 @@ class TestTilevioApplication : TilevioApplication() {
         launchableApps.apps = emptyList()
         appLauncher.launchedApps.clear()
         appLauncher.succeeds = true
+        inputSource.reset()
         appVisibilityStore.reset()
         launcherOrderStore.reset()
         packageChangeEvents.reset()
@@ -62,15 +65,15 @@ class FakeAppVisibilityStore : AppVisibilityStore {
 }
 
 class FakeLauncherOrderStore : LauncherOrderStore {
-    override var packageNames: List<String> = emptyList()
+    override var tileIds: List<String> = emptyList()
         private set
 
-    override fun store(packageNames: List<String>) {
-        this.packageNames = packageNames
+    override fun store(tileIds: List<String>) {
+        this.tileIds = tileIds
     }
 
     fun reset() {
-        packageNames = emptyList()
+        tileIds = emptyList()
     }
 }
 
@@ -108,6 +111,36 @@ class FakeAppLauncher : AppLauncher {
     override fun launch(app: App): Boolean {
         launchedApps += app
         return succeeds
+    }
+}
+
+class FakeInputSource : InputSource {
+    var inputs: List<Input> = emptyList()
+    val openedInputs = mutableListOf<Input>()
+    var succeeds = true
+    private var onChange: (() -> Unit)? = null
+
+    override fun load(): List<Input> = inputs
+
+    override fun register(onChange: () -> Unit): () -> Unit {
+        this.onChange = onChange
+        return { this.onChange = null }
+    }
+
+    override fun open(input: Input): Boolean {
+        openedInputs += input
+        return succeeds
+    }
+
+    fun emit() {
+        onChange?.invoke()
+    }
+
+    fun reset() {
+        inputs = emptyList()
+        openedInputs.clear()
+        succeeds = true
+        onChange = null
     }
 }
 

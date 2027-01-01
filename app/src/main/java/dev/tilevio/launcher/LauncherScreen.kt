@@ -102,26 +102,26 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
     DisposableEffect(state) {
         onDispose(state.watchCatalog())
     }
-    val visibleApps = state.visibleApps
+    val visibleTiles = state.visibleTiles
     // Other elements stay unfocusable under the Settings panel or a Tile menu, which keep the remote focus.
     val isOverlayVisible = mode is LauncherMode.Settings || mode is LauncherMode.TileMenu
     val gridState = rememberLazyGridState()
     val focusRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
     val settingsFocusRequester = remember { FocusRequester() }
-    val apps = state.apps
+    val tiles = state.tiles
     SideEffect {
-        focusMemory.onLauncherOrder(apps)
+        focusMemory.onLauncherOrder(tiles)
         // Settings gives the focus back to the gear that opened it.
         if (mode is LauncherMode.Settings) focusMemory.preferGear()
     }
 
-    LaunchedEffect(visibleApps, isOverlayVisible) {
+    LaunchedEffect(visibleTiles, isOverlayVisible) {
         if (isOverlayVisible) return@LaunchedEffect
-        val target = focusMemory.target(visibleApps)
+        val target = focusMemory.target(visibleTiles)
         if (target == null) {
             requestFocusNextFrame { settingsFocusRequester }
         } else {
-            val index = visibleApps.indexOf(target)
+            val index = visibleTiles.indexOf(target)
             // A moved Tile scrolls the grid only when it leaves the screen.
             if (mode !is LauncherMode.Move || !gridState.isFullyVisible(index)) {
                 gridState.scrollToItem(index)
@@ -191,7 +191,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                     foreground = foreground,
                     enabled = !isOverlayVisible,
                     modifier = Modifier.focusProperties {
-                        val key = focusMemory.nearestTile(visibleApps)?.key ?: return@focusProperties
+                        val key = focusMemory.nearestTile(visibleTiles)?.key ?: return@focusProperties
                         val isTileVisible = gridState.layoutInfo.visibleItemsInfo.any { item -> item.key == key }
                         if (isTileVisible) {
                             focusRequesters[key]?.let { requester ->
@@ -203,9 +203,9 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 )
             }
             Box(modifier = Modifier.weight(1f)) {
-                if (apps.isEmpty()) {
+                if (tiles.isEmpty()) {
                     EmptyCatalog(R.string.empty_catalog, color = foreground)
-                } else if (visibleApps.isEmpty()) {
+                } else if (visibleTiles.isEmpty()) {
                     EmptyCatalog(R.string.all_apps_hidden, color = foreground)
                 } else {
                     LazyVerticalGrid(
@@ -218,19 +218,19 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                         verticalArrangement = Arrangement.spacedBy(TileGeometry.GridGutter),
                     ) {
                         itemsIndexed(
-                            items = visibleApps,
-                            key = { _, app -> app.key },
-                        ) { index, app ->
-                            AppTile(
-                                app = app,
-                                focusRequester = focusRequesters.getOrPut(app.key) { FocusRequester() },
+                            items = visibleTiles,
+                            key = { _, tile -> tile.key },
+                        ) { index, tile ->
+                            LauncherTile(
+                                tile = tile,
+                                focusRequester = focusRequesters.getOrPut(tile.key) { FocusRequester() },
                                 upFocusRequester = settingsFocusRequester.takeIf { index == 0 },
-                                onFocused = { focusMemory.onTileFocused(app, apps) },
-                                onOpen = { state.launch(app) },
-                                onOpenMenu = { anchor -> state.openTileMenu(app, anchor) },
+                                onFocused = { focusMemory.onTileFocused(tile, tiles) },
+                                onOpen = { state.launch(tile) },
+                                onOpenMenu = { anchor -> state.openTileMenu(tile, anchor) },
                                 foreground = foreground,
                                 enabled = !isOverlayVisible,
-                                lifted = app.key == (mode as? LauncherMode.Move)?.appKey,
+                                lifted = tile.key == (mode as? LauncherMode.Move)?.tileKey,
                             )
                         }
                     }
@@ -292,6 +292,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 Notice(
                     when (message) {
                         is LauncherMessage.LaunchFailure -> stringResource(R.string.launch_failure, message.appLabel)
+                        is LauncherMessage.InputFailure -> stringResource(R.string.input_failure, message.inputLabel)
                         is LauncherMessage.AppHidden -> stringResource(R.string.app_hidden, message.appLabel)
                         is LauncherMessage.AppInfoFailure -> stringResource(R.string.app_info_failure, message.appLabel)
                         LauncherMessage.WallpaperImportFailure -> stringResource(R.string.wallpaper_import_failure)

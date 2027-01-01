@@ -32,7 +32,7 @@ Base: 4dp
 | --- | --- | --- |
 | `wallpaper-default` | `#1A1A1A` | Charcoal (hue 0°, saturation 0%, lightness 10%), the default Wallpaper |
 | `wallpaper-solid` | Any HSL color | Hue 0–359°, saturation and lightness 0–100%, in whole numbers, set by the user |
-| `foreground-on-wallpaper` | `#FFFFFF` or `#171717` | Clock, gear, move arrows and empty-Launcher messages: whichever has the higher WCAG contrast with the color of the Wallpaper on screen (an image counts as its average color, an unknown Wallpaper as `wallpaper-default`) |
+| `foreground-on-wallpaper` | `#FFFFFF` or `#171717` | Clock, gear, move arrows, Input symbols and names, and empty-Launcher messages: whichever has the higher WCAG contrast with the color of the Wallpaper on screen (an image counts as its average color, an unknown Wallpaper as `wallpaper-default`) |
 | `tile-surface` | Transparent | No added color behind App artwork |
 | `tile-border-resting` | Transparent | No permanent Tile frame |
 | `tile-border-focused` | `foreground-on-wallpaper` | Remote focus indication |
@@ -65,7 +65,8 @@ Use the existing Android system sans-serif family; add no font dependency.
 | Token | Value | Use |
 | --- | --- | --- |
 | `clock-style` | 20sp, medium weight, tabular numerals | Top-right clock |
-| `home-app-label` | Hidden visually; accessible App name retained | Tiles |
+| `home-app-label` | Hidden visually; accessible App name retained | App Tiles |
+| `home-input-label` | 16sp, centered, two lines at most, then an ellipsis | Input Tiles |
 | `home-title` | None | No "App" heading |
 
 The clock follows the device's 12-hour or 24-hour preference and displays no seconds.
@@ -92,9 +93,16 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - Keep the App name as the accessibility description.
 - Show the 4dp `tile-border-focused` outline with its 2dp inner contrast edge on focus and preserve remote activation.
 
+### Input Tile
+
+- An Input has no artwork: center a 32dp HDMI symbol above its name, both in `foreground-on-wallpaper`. This is the only Tile with visible text.
+- Keep the 16:9 shape, focus outline and transparent surface of any other Tile.
+- The name is the one set in the TV Settings, else the device's, else the port's. Accessibility services announce it.
+- Inputs follow the Apps, ordered by port. A long press does nothing yet.
+
 ### Tile Menu
 
-- A long press on a Tile opens it under the Tile, or above it when there is no room below.
+- A long press on an App Tile opens it under the Tile, or above it when there is no room below.
 - It lists Move, Hide, Info, in that order, as Settings rows without a value or chevron. The initial focus is on Move.
 - Info closes the menu and opens Android's page for the App. There is no Uninstall row: that page does it.
 
@@ -160,3 +168,4 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - 2026-12-30. What is drawn directly on the Wallpaper turns `#171717` when that contrasts more than white with the Wallpaper's color, and the Tile focus outline swaps its two colors with it. The panel tint keeps the Wallpaper's hue but gets darker when its text would not be legible; text and marks inside the panel stay white. The four solid Wallpapers look as before. Full contract: GitHub issues #99 and #100.
 - 2026-12-30. The solid Wallpaper becomes any HSL color, set with three sliders in a third Settings level below Wallpaper; the four named colors are removed. The hue, saturation and lightness are stored rather than the RGB result, so that a grey keeps its hue. A color being adjusted is only a preview until OK. Full contract: GitHub issues #99 and #101.
 - 2027-01-01. The Tile Menu gains a third row, Info, below Move and Hide, so that the known rows keep their place. When Android's page cannot open, the usual message appears. Full contract: GitHub issues #117 and #118.
+- 2027-01-01. Each device connected by HDMI, an Input, gets a Tile in the same grid as the Apps, with a symbol and a visible name since it has no artwork. Ports with nothing connected show no Tile. Full contract: GitHub issues #117 and #121.

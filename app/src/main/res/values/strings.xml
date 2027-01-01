@@ -3,6 +3,7 @@
     <string name="app_name">Tilevio</string>
     <string name="empty_catalog">No apps available to open. Install an app and return to Tilevio.</string>
     <string name="launch_failure">Couldn\'t open %1$s. The app list was refreshed.</string>
+    <string name="input_failure">Couldn\'t open %1$s.</string>
     <string name="settings">Settings</string>
     <string name="apps">Apps</string>
     <plurals name="hidden_app_count">

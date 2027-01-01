@@ -19,16 +19,20 @@ _Avoid_: application
 **Hidden App**:
 An installed App whose Tile is intentionally omitted from the main screen. It remains available in settings to be shown again.
 
+**Input**:
+A device connected to one of the TV's HDMI ports, on or in standby, that the user can open from the Launcher. An Input is not an App. Another device plugged into the same port takes its place.
+_Avoid_: source, HDMI device
+
 **Tile**:
-The visual representation of an App in the Launcher, displaying its Android TV banner when available and its original icon otherwise.
+The visual representation of an App or an Input in the Launcher. An App's Tile displays its Android TV banner when available and its original icon otherwise; an Input's Tile displays an HDMI symbol and its name.
 _Avoid_: vignette
 
 **Launcher order**:
-The order of the Tiles, set by moving them from the Tile Menu. Until the first move, Apps are alphabetical; a newly installed App joins the end, and a Hidden App keeps its place.
+The order of the Tiles, set by moving them from the Tile Menu. Until the first move, Apps come first, alphabetically, then the Inputs by port; a newly installed App joins the end, and a Hidden App keeps its place.
 _Avoid_: custom order, sort order
 
 **Tile Menu**:
-The small menu that a long press on a Tile opens under it, with Move, Hide and Info for its App. Info opens Android's own page for the App, where it can be uninstalled or stopped.
+The small menu that a long press on an App's Tile opens under it, with Move, Hide and Info for the App. Info opens Android's own page for the App, where it can be uninstalled or stopped.
 _Avoid_: context menu
 
 **Settings**:

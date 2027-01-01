@@ -11,6 +11,7 @@ open class TilevioApplication : Application() {
                 tileWidthPx = TileGeometry.bannerWidthPx(resources.displayMetrics.widthPixels, resources.displayMetrics.density),
             ),
             appLauncher = AndroidAppLauncher(this),
+            inputSource = AndroidInputSource(this),
             appVisibilityStore = SharedPreferencesAppVisibilityStore(this),
             launcherOrderStore = SharedPreferencesLauncherOrderStore(this),
             packageChangeEvents = AndroidPackageChangeEvents(this),
