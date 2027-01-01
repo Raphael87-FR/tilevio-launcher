@@ -23,18 +23,16 @@ internal class LauncherState(
     /** What the Tiles can show, in the order they have until the first move: the installed Apps, alphabetically, then the Inputs, by port. */
     private var catalog: List<Tile> by mutableStateOf(emptyList())
     private var launcherOrder: List<String> by mutableStateOf(dependencies.launcherOrderStore.tileIds)
-    /** Every Tile, those of Hidden Apps included, in Launcher order, or in the order of the current move. */
+    /** Every Tile, hidden ones included, in Launcher order, or in the order of the current move. */
     val tiles: List<Tile> by derivedStateOf {
         catalog.inLauncherOrder((mode as? LauncherMode.Move)?.order ?: launcherOrder)
     }
-    private var hiddenPackageNames by mutableStateOf(dependencies.appVisibilityStore.hiddenPackageNames)
+    private var hiddenTileIds by mutableStateOf(dependencies.appVisibilityStore.hiddenTileIds)
     val visibleTiles: List<Tile> by derivedStateOf {
-        tiles.filterNot { tile -> tile.id in hiddenPackageNames }
+        tiles.filterNot { tile -> tile.id in hiddenTileIds }
     }
-    /** Every App, Hidden Apps included, in the order of [tiles]. */
-    val apps: List<App> by derivedStateOf { tiles.filterIsInstance<App>() }
-    val hiddenApps: List<App> by derivedStateOf {
-        apps.filter { app -> app.packageName in hiddenPackageNames }
+    val hiddenTiles: List<Tile> by derivedStateOf {
+        tiles.filter { tile -> tile.id in hiddenTileIds }
     }
     var message: LauncherMessage? by mutableStateOf(null)
         private set
@@ -87,12 +85,8 @@ internal class LauncherState(
         if (mode is LauncherMode.Settings) mode = LauncherMode.Settings(level)
     }
 
-    /**
-     * Opens the Tile Menu of [tile] under [anchor], its bounds, unless something else has the remote or [tile] went away.
-     * An Input has no Tile Menu.
-     */
+    /** Opens the Tile Menu of [tile] under [anchor], its bounds, unless something else has the remote or [tile] went away. */
     fun openTileMenu(tile: Tile, anchor: Rect) {
-        if (tile !is App) return
         if (mode != LauncherMode.Tiles || visibleTiles.none { visible -> visible.key == tile.key }) return
         mode = LauncherMode.TileMenu(tile.key, anchor)
     }
@@ -109,24 +103,24 @@ internal class LauncherState(
         mode = LauncherMode.Tiles
     }
 
-    fun setHidden(app: App, hidden: Boolean) {
-        dependencies.appVisibilityStore.setHidden(app.packageName, hidden)
-        hiddenPackageNames = dependencies.appVisibilityStore.hiddenPackageNames
+    fun setHidden(tile: Tile, hidden: Boolean) {
+        dependencies.appVisibilityStore.setHidden(tile.id, hidden)
+        hiddenTileIds = dependencies.appVisibilityStore.hiddenTileIds
     }
 
-    /** Hides the App of the Tile Menu and says where to show it again. */
+    /** Hides the Tile of the Tile Menu and says where to show it again. */
     fun hide() {
         val menu = mode as? LauncherMode.TileMenu ?: return
-        val app = apps.find { app -> app.key == menu.tileKey } ?: return
+        val tile = tiles.find { tile -> tile.key == menu.tileKey } ?: return
         mode = LauncherMode.Tiles
-        setHidden(app, hidden = true)
-        show(LauncherMessage.AppHidden(app.label))
+        setHidden(tile, hidden = true)
+        show(LauncherMessage.TileHidden(tile.label))
     }
 
-    /** Closes the Tile Menu and opens Android's page for its App with [start], or says that Android refused. */
+    /** Closes the Tile Menu and opens Android's page for its App with [start], or says that Android refused. An Input has no such page. */
     fun openInfo(start: (App) -> Unit) {
         val menu = mode as? LauncherMode.TileMenu ?: return
-        val app = apps.find { app -> app.key == menu.tileKey } ?: return
+        val app = tiles.find { tile -> tile.key == menu.tileKey } as? App ?: return
         mode = LauncherMode.Tiles
         open(LauncherMessage.AppInfoFailure(app.label)) { start(app) }
     }
@@ -139,7 +133,7 @@ internal class LauncherState(
 
     /**
      * Moves the lifted Tile by [offset] places among the visible Tiles, clamped to the grid.
-     * Hidden Apps keep their slots; the visible slots are refilled with the new visible sequence.
+     * Hidden Tiles and unplugged Inputs keep their slots; the visible slots are refilled with the new visible sequence.
      */
     fun move(offset: Int) {
         val move = mode as? LauncherMode.Move ?: return
@@ -148,20 +142,28 @@ internal class LauncherState(
         val to = (from + offset).coerceIn(0, visible.lastIndex)
         if (to == from) return
         visible.add(to, visible.removeAt(from))
-        val refilled = visible.iterator()
-        val order = tiles.map { current ->
-            if (current.id in hiddenPackageNames) current else refilled.next()
-        }.map { current -> current.id }
+        val visibleIds = visible.map { tile -> tile.id }
+        val refilled = visibleIds.iterator()
+        val order = completeOrder(move.order).map { id -> if (id in visibleIds) refilled.next() else id }
         mode = move.copy(order = order)
     }
 
-    /** Stores the order of the move, without the Tiles that went away; a move that changed nothing stores nothing. */
+    /**
+     * [order] without the uninstalled Apps, then the Tiles it lacks.
+     * It keeps the unplugged Inputs, so that they return to their place.
+     */
+    private fun completeOrder(order: List<String>): List<String> {
+        val tileIds = catalog.inLauncherOrder(order).map { tile -> tile.id }
+        return (order.filter { id -> id in tileIds || isInputId(id) } + tileIds).distinct()
+    }
+
+    /** Stores the order of the move, without the uninstalled Apps; a move that changed nothing stores nothing. */
     fun commitMove() {
-        if (mode !is LauncherMode.Move) return
+        val move = mode as? LauncherMode.Move ?: return
         val movedTiles = tiles
         mode = LauncherMode.Tiles
         if (movedTiles == tiles) return
-        launcherOrder = movedTiles.map { tile -> tile.id }
+        launcherOrder = completeOrder(move.order)
         dependencies.launcherOrderStore.store(launcherOrder)
     }
 
@@ -215,7 +217,7 @@ private fun List<Tile>.inLauncherOrder(order: List<String>): List<Tile> {
 sealed interface LauncherMessage {
     data class LaunchFailure(val appLabel: String) : LauncherMessage
     data class InputFailure(val inputLabel: String) : LauncherMessage
-    data class AppHidden(val appLabel: String) : LauncherMessage
+    data class TileHidden(val tileLabel: String) : LauncherMessage
     data class AppInfoFailure(val appLabel: String) : LauncherMessage
     data object WallpaperImportFailure : LauncherMessage
     data object ImagePickerFailure : LauncherMessage

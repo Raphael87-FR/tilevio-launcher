@@ -82,7 +82,7 @@ class LauncherUiTest {
         )
         val hdmi3 = Input(id = "com.example.tv/.HdmiInputService/HW4", label = "HDMI 3")
         val console = Input(id = "com.example.tv/.HdmiInputService/HW5", label = "PlayStation 5")
-        const val ALL_APPS_HIDDEN = "All Apps are hidden. Open Settings to show an App again."
+        const val ALL_TILES_HIDDEN = "Everything is hidden. To show it again: Settings, then Apps."
         const val EMPTY_CATALOG = "No apps available to open. Install an app and return to Tilevio."
     }
 
@@ -1749,12 +1749,12 @@ class LauncherUiTest {
         pressBack()
 
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
-        composeRule.onNodeWithText("1 hidden app").assertIsDisplayed().assertIsFocused()
+        composeRule.onNodeWithText("1 hidden").assertIsDisplayed().assertIsFocused()
         composeRule.onNodeWithContentDescription("Alpha").assertDoesNotExist()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         changeAppVisibility("Bravo")
         pressBack()
-        composeRule.onNodeWithText("2 hidden apps").assertIsDisplayed().assertIsFocused()
+        composeRule.onNodeWithText("2 hidden").assertIsDisplayed().assertIsFocused()
         pressBack()
         composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
     }
@@ -1837,7 +1837,7 @@ class LauncherUiTest {
         closeSettingsFromApps()
 
         composeRule.onNodeWithText(
-            "All Apps are hidden. Open Settings to show an App again.",
+            "Everything is hidden. To show it again: Settings, then Apps.",
         ).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
         openSettings()
@@ -1848,7 +1848,7 @@ class LauncherUiTest {
         composeRule.onNodeWithContentDescription("Settings").assertIsFocused()
         composeRule.onNodeWithContentDescription("Alpha").assertIsDisplayed()
         composeRule.onNodeWithText(
-            "All Apps are hidden. Open Settings to show an App again.",
+            "Everything is hidden. To show it again: Settings, then Apps.",
         ).assertDoesNotExist()
     }
 
@@ -1888,7 +1888,7 @@ class LauncherUiTest {
             .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 
         val lineHeight = bounds("Paramètres de la TV").height
-        for ((label, value) in listOf("Fond d’écran" to "#1A1A1A", "Applications" to "6 applications masquées")) {
+        for ((label, value) in listOf("Fond d’écran" to "#1A1A1A", "Applications" to "6 masquées")) {
             val title = bounds(label)
             assertEquals(label, lineHeight, title.height, 1f)
             assertTrue(value, bounds(value).top >= title.bottom)
@@ -1969,16 +1969,16 @@ class LauncherUiTest {
         openApps("Applications")
         changeAppVisibility("Alpha")
         pressBack()
-        composeRule.onNodeWithText("1 application masquée").assertIsDisplayed().assertIsFocused()
+        composeRule.onNodeWithText("1 masquée").assertIsDisplayed().assertIsFocused()
         openApps("Applications")
         composeRule.onNodeWithText("Alpha").assertIsSelected().assert(visibilityState("Masquée", shown = false))
         changeAppVisibility("Bravo")
         pressBack()
-        composeRule.onNodeWithText("2 applications masquées").assertIsDisplayed().assertIsFocused()
+        composeRule.onNodeWithText("2 masquées").assertIsDisplayed().assertIsFocused()
         pressBack()
 
         composeRule.onNodeWithText(
-            "Toutes les applications sont masquées. Ouvrez les paramètres pour en afficher une à nouveau.",
+            "Tout est masqué. Pour réafficher : Paramètres, puis Applications.",
         ).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Paramètres").assertIsFocused()
     }
@@ -2238,15 +2238,116 @@ class LauncherUiTest {
     }
 
     @Test
-    fun longPressOnAnInputDoesNothing() {
+    @Config(qualifiers = "+en")
+    fun tileMenuOfAnInputListsMoveAndHideOnly() {
         testApplication.inputSource.inputs = listOf(console)
         launchLauncher()
 
         longPressOk()
 
-        composeRule.onNodeWithText("Move").assertDoesNotExist()
-        composeRule.onNodeWithText("PlayStation 5").assertIsFocused()
+        composeRule.onNodeWithText("Move").assertIsFocused()
+        composeRule.onNodeWithText("Hide").assertIsDisplayed()
+        composeRule.onNodeWithText("Info").assertDoesNotExist()
         assertEquals(emptyList<Input>(), testApplication.inputSource.openedInputs)
+    }
+
+    @Test
+    fun movedInputKeepsItsPlaceAfterAnUnplugAndARestart() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        testApplication.inputSource.inputs = listOf(console)
+        launchLauncher()
+        press(Key.DirectionRight, times = 2)
+        startMoveFromTheTileMenu()
+        press(Key.DirectionLeft)
+        press(Key.DirectionCenter)
+        composeRule.onNodeWithText("PlayStation 5").assertIsFocused()
+
+        changeInputs()
+        composeRule.activity.recreate()
+        composeRule.waitForIdle()
+        changeInputs(console)
+
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+        press(Key.DirectionRight)
+        composeRule.onNodeWithText("PlayStation 5").assertIsFocused()
+        press(Key.DirectionRight)
+        composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun hiddenInputIsCountedAndShownAgainFromTheAppsLevel() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        testApplication.inputSource.inputs = listOf(console)
+        testApplication.launcherOrderStore.store(listOf("example.alpha", console.id, "example.bravo"))
+        launchLauncher()
+        press(Key.DirectionRight)
+        longPressOk()
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+
+        composeRule.onNodeWithText("PlayStation 5").assertDoesNotExist()
+        composeRule.onNodeWithText("PlayStation 5 is hidden. To show it again: Settings, then Apps.").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
+        openSettings()
+        composeRule.onNodeWithText("1 hidden").assertIsDisplayed()
+        openApps()
+        assertDisplayedInOrder("Alpha", "PlayStation 5", "Bravo")
+        press(Key.DirectionDown)
+        composeRule.onNodeWithText("PlayStation 5").assertIsFocused().assert(visibilityState("Hidden", shown = false))
+        press(Key.DirectionCenter)
+
+        // The Tile, behind the panel, has the same text as the row.
+        composeRule.onNode(hasText("PlayStation 5") and visibilityState("Shown", shown = true)).assertIsFocused()
+        closeSettingsFromApps()
+        composeRule.onNodeWithText("PlayStation 5").assertIsDisplayed()
+    }
+
+    @Test
+    fun unpluggingTheInputOfTheTileMenuFocusesTheNearestTile() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        testApplication.inputSource.inputs = listOf(console)
+        launchLauncher()
+        press(Key.DirectionRight, times = 2)
+        longPressOk()
+
+        changeInputs()
+
+        composeRule.onNodeWithText("Move").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun unpluggingTheMovedInputFocusesTheNearestTile() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        testApplication.inputSource.inputs = listOf(console)
+        launchLauncher()
+        press(Key.DirectionRight, times = 2)
+        startMoveFromTheTileMenu()
+        press(Key.DirectionLeft)
+
+        changeInputs()
+
+        composeRule.onNodeWithText("Arrows to move, OK to confirm, Back to cancel").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Bravo").assertIsFocused()
+        press(Key.DirectionLeft)
+        composeRule.onNodeWithContentDescription("Alpha").assertIsFocused()
+    }
+
+    @Test
+    fun unpluggingTheInputFocusedInTheAppsLevelFocusesTheNearestRow() {
+        testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        testApplication.inputSource.inputs = listOf(console)
+        launchLauncher()
+        openSettings()
+        openApps()
+        press(Key.DirectionDown, times = 2)
+        composeRule.onNode(hasText("PlayStation 5") and isOn()).assertIsFocused()
+
+        changeInputs()
+
+        composeRule.onNode(hasText("Bravo") and isOn()).assertIsFocused()
     }
 
     @Test
@@ -2308,11 +2409,11 @@ class LauncherUiTest {
         testApplication.launchableApps.apps = listOf(app("Alpha", "alpha"))
         testApplication.appVisibilityStore.setHidden("example.alpha", hidden = true)
         launchLauncher()
-        composeRule.onNodeWithText(ALL_APPS_HIDDEN).assertDoesNotExist()
+        composeRule.onNodeWithText(ALL_TILES_HIDDEN).assertDoesNotExist()
         composeRule.onNodeWithText("PlayStation 5").assertIsFocused()
 
         changeInputs()
-        composeRule.onNodeWithText(ALL_APPS_HIDDEN).assertIsDisplayed()
+        composeRule.onNodeWithText(ALL_TILES_HIDDEN).assertIsDisplayed()
 
         testApplication.launchableApps.apps = emptyList()
         changeInputs()

@@ -210,7 +210,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                 if (tiles.isEmpty()) {
                     EmptyCatalog(R.string.empty_catalog, color = foreground)
                 } else if (visibleTiles.isEmpty()) {
-                    EmptyCatalog(R.string.all_apps_hidden, color = foreground)
+                    EmptyCatalog(R.string.all_tiles_hidden, color = foreground)
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(TileGeometry.COLUMN_COUNT),
@@ -264,19 +264,22 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
         }
 
         if (mode is LauncherMode.TileMenu) {
+            val isInput = tiles.any { tile -> tile.key == mode.tileKey && tile is Input }
             TileMenu(
                 anchor = mode.anchor,
                 surface = panelSurface(wallpaper.displayed),
                 onMove = state::startMove,
                 onHide = state::hide,
-                onInfo = {
-                    state.openInfo { app ->
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", app.packageName, null),
-                            ),
-                        )
+                onInfo = if (isInput) null else {
+                    {
+                        state.openInfo { app ->
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", app.packageName, null),
+                                ),
+                            )
+                        }
                     }
                 },
             )
@@ -297,7 +300,7 @@ fun LauncherScreen(dependencies: LauncherDependencies) {
                     when (message) {
                         is LauncherMessage.LaunchFailure -> stringResource(R.string.launch_failure, message.appLabel)
                         is LauncherMessage.InputFailure -> stringResource(R.string.input_failure, message.inputLabel)
-                        is LauncherMessage.AppHidden -> stringResource(R.string.app_hidden, message.appLabel)
+                        is LauncherMessage.TileHidden -> stringResource(R.string.tile_hidden, message.tileLabel)
                         is LauncherMessage.AppInfoFailure -> stringResource(R.string.app_info_failure, message.appLabel)
                         LauncherMessage.WallpaperImportFailure -> stringResource(R.string.wallpaper_import_failure)
                         LauncherMessage.ImagePickerFailure -> stringResource(R.string.image_picker_failure)

@@ -52,15 +52,15 @@ class TestTilevioApplication : TilevioApplication() {
 }
 
 class FakeAppVisibilityStore : AppVisibilityStore {
-    override var hiddenPackageNames: Set<String> = emptySet()
+    override var hiddenTileIds: Set<String> = emptySet()
         private set
 
-    override fun setHidden(packageName: String, hidden: Boolean) {
-        hiddenPackageNames = if (hidden) hiddenPackageNames + packageName else hiddenPackageNames - packageName
+    override fun setHidden(tileId: String, hidden: Boolean) {
+        hiddenTileIds = if (hidden) hiddenTileIds + tileId else hiddenTileIds - tileId
     }
 
     fun reset() {
-        hiddenPackageNames = emptySet()
+        hiddenTileIds = emptySet()
     }
 }
 

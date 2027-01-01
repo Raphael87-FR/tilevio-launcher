@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -155,12 +156,12 @@ private fun ColumnScope.MainSettings(
             focusRequester = appsFocusRequester,
         ) {
             SettingsSummary(stringResource(R.string.apps)) {
-                val hiddenCount = state.hiddenApps.size
+                val hiddenCount = state.hiddenTiles.size
                 RowValue(
                     if (hiddenCount == 0) {
                         stringResource(R.string.all_apps_visible)
                     } else {
-                        pluralStringResource(R.plurals.hidden_app_count, hiddenCount, hiddenCount)
+                        pluralStringResource(R.plurals.hidden_tile_count, hiddenCount, hiddenCount)
                     },
                 )
             }
@@ -410,43 +411,48 @@ internal fun WallpaperPreview(
 
 @Composable
 private fun AppsSettings(state: LauncherState, surface: Color) {
-    val firstAppFocusRequester = remember { FocusRequester() }
-    val hasApps = state.apps.isNotEmpty()
-    LaunchedEffect(hasApps) {
-        if (hasApps) {
-            requestFocusNextFrame { firstAppFocusRequester }
-        }
+    val tiles = state.tiles
+    val focusMemory = remember { FocusMemory() }
+    val focusRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    SideEffect { focusMemory.onLauncherOrder(tiles) }
+    // The first row takes the focus, then the nearest one when the focused App or Input goes away.
+    LaunchedEffect(tiles) {
+        val target = focusMemory.nearestTile(tiles) ?: return@LaunchedEffect
+        requestFocusNextFrame { focusRequesters[target.key] }
     }
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        itemsIndexed(state.apps, key = { _, app -> app.key }) { index, app ->
-            val isHidden = app in state.hiddenApps
-            AppVisibilityRow(
-                app = app,
+        items(tiles, key = { tile -> tile.key }) { tile ->
+            val isHidden = tile in state.hiddenTiles
+            TileVisibilityRow(
+                tile = tile,
                 isHidden = isHidden,
                 surface = surface,
-                focusRequester = firstAppFocusRequester.takeIf { index == 0 },
-                onClick = { state.setHidden(app, hidden = !isHidden) },
+                focusRequester = focusRequesters.getOrPut(tile.key) { FocusRequester() },
+                onFocused = { focusMemory.onTileFocused(tile, tiles) },
+                onClick = { state.setHidden(tile, hidden = !isHidden) },
             )
         }
     }
 }
 
-/** An App row: icon, name, "Shown" or "Hidden" and a switch, its content dimmed while Hidden. */
+/** The row of an App or an Input: icon or HDMI symbol, name, "Shown" or "Hidden" and a switch, its content dimmed while Hidden. */
 @Composable
-private fun AppVisibilityRow(
-    app: App,
+private fun TileVisibilityRow(
+    tile: Tile,
     isHidden: Boolean,
     surface: Color,
-    focusRequester: FocusRequester?,
+    focusRequester: FocusRequester,
+    onFocused: () -> Unit,
     onClick: () -> Unit,
 ) {
     SettingsRow(
         onClick = onClick,
         focusRequester = focusRequester,
+        onFocusChange = { focused -> if (focused) onFocused() },
         selected = isHidden,
     ) {
         Row(
@@ -454,12 +460,19 @@ private fun AppVisibilityRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                bitmap = app.icon.asImageBitmap(),
-                contentDescription = null,
-                modifier = Modifier.size(36.dp),
-            )
-            RowLabel(app.label)
+            when (tile) {
+                is App -> Image(
+                    bitmap = tile.icon.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier.size(36.dp),
+                )
+                is Input -> Image(
+                    painter = painterResource(R.drawable.ic_hdmi),
+                    contentDescription = null,
+                    modifier = Modifier.size(36.dp),
+                )
+            }
+            RowLabel(tile.label)
             RowValue(stringResource(if (isHidden) R.string.hidden else R.string.shown))
             VisibilitySwitch(on = !isHidden, surface = surface)
         }

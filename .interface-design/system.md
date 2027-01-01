@@ -98,12 +98,12 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - An Input has no artwork: center a 32dp HDMI symbol above its name, both in `foreground-on-wallpaper`. This is the only Tile with visible text.
 - Keep the 16:9 shape, focus outline and transparent surface of any other Tile.
 - The name is the one set in the TV Settings, else the device's, else the port's. Accessibility services announce it.
-- Until the first move, Inputs follow the Apps, ordered by port. A long press does nothing yet.
+- Until the first move, Inputs follow the Apps, ordered by port. An Input is moved and hidden like an App, and returns to its place, still hidden if it was, when plugged back in.
 
 ### Tile Menu
 
-- A long press on an App Tile opens it under the Tile, or above it when there is no room below.
-- It lists Move, Hide, Info, in that order, as Settings rows without a value or chevron. The initial focus is on Move.
+- A long press on a Tile opens it under the Tile, or above it when there is no room below.
+- It lists Move, Hide, Info, in that order, as Settings rows without a value or chevron. An Input has no Info row. The initial focus is on Move.
 - Info closes the menu and opens Android's page for the App. There is no Uninstall row: that page does it.
 
 ### Header clock
@@ -138,13 +138,14 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - OK on any slider saves the whole color; Back discards it. Both return to "Color" in the Wallpaper level. Home closes Settings and discards it. The last saved color, hue of a grey included, is kept while an image is selected.
 - Do not bundle or impose the landscape from the visual reference.
 - Keep essential text and focus indicators legible over the Wallpaper on screen, previewed or selected: what is drawn directly on it takes `foreground-on-wallpaper`.
-- On the Settings panel and the Tile Menu, focused row included, white text reaches a contrast of 4.5:1 and `settings-secondary-text` 3:1. Surfaces that already pass keep the plain tint. The dimmed content of Hidden App rows is exempt: it is pale on purpose, and "Hidden" and the switch also tell the state.
+- On the Settings panel and the Tile Menu, focused row included, white text reaches a contrast of 4.5:1 and `settings-secondary-text` 3:1. Surfaces that already pass keep the plain tint. The dimmed content of hidden rows is exempt: it is pale on purpose, and "Hidden" and the switch also tell the state.
 
 ### Apps
 
-- Show the Hidden App count on the Apps row in Settings, or "All visible" when no App is hidden.
-- Open a scrollable Apps level in the same panel, in Launcher order. Each App is a Settings row: icon, name, a "Shown" or "Hidden" value and a switch, on while the App is shown. Dim the row's content, not its focus fill, for Hidden Apps.
-- OK toggles the App at once; its Tile appears or disappears behind the panel. Back returns focus to the Apps row with the updated count.
+- Show the count of Hidden Apps and hidden Inputs on the Apps row in Settings, or "All visible" when there are none.
+- Open a scrollable Apps level in the same panel, in Launcher order, connected Inputs included. Each App or Input is a Settings row: icon (the white HDMI symbol for an Input), name, a "Shown" or "Hidden" value and a switch, on while it is shown. Dim the row's content, not its focus fill, when it is hidden.
+- OK toggles the App or Input at once; its Tile appears or disappears behind the panel. Back returns focus to the Apps row with the updated count.
+- When the focused App or Input goes away, the nearest row takes the focus.
 
 ### Default Home and version
 
@@ -169,3 +170,4 @@ The clock follows the device's 12-hour or 24-hour preference and displays no sec
 - 2026-12-30. The solid Wallpaper becomes any HSL color, set with three sliders in a third Settings level below Wallpaper; the four named colors are removed. The hue, saturation and lightness are stored rather than the RGB result, so that a grey keeps its hue. A color being adjusted is only a preview until OK. Full contract: GitHub issues #99 and #101.
 - 2027-01-01. The Tile Menu gains a third row, Info, below Move and Hide, so that the known rows keep their place. When Android's page cannot open, the usual message appears. Full contract: GitHub issues #117 and #118.
 - 2027-01-01. Each device connected by HDMI, an Input, gets a Tile in the same grid as the Apps, with a symbol and a visible name since it has no artwork. Ports with nothing connected show no Tile. Full contract: GitHub issues #117 and #121.
+- 2027-01-01. Inputs are moved and hidden from the Tile Menu like Apps, without an Info row, and the Apps level of Settings lists them under its current name. Full contract: GitHub issues #117 and #122.

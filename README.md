@@ -8,8 +8,8 @@ A minimalist home screen for Android TV and Google TV, focused on one thing: ope
 
 - Icon grid of installed apps, navigable with the remote
 - Devices connected by HDMI, such as a console or a set-top box, in the same grid under the name the TV gives them: OK shows them on screen
-- Per-profile controls to show and hide Apps from settings
-- Long press on an App to move it, hide it, or open its Android page (Info) to uninstall it, stop it or clear its cache
+- Per-profile controls to show and hide Apps and connected devices from settings
+- Long press on an App or a connected device to move it or hide it; for an App, Info opens its Android page to uninstall it, stop it or clear its cache
 - Can be set as the default TV home screen
 - Wallpaper of any solid color, set with three sliders, or from an imported local image
 
@@ -67,7 +67,7 @@ If the chooser does not appear or the selection does not persist, use the defaul
 Open the top-right settings button to:
 
 - set any solid color as the Wallpaper with the Hue, Saturation and Lightness sliders, or import a local image;
-- show or hide installed Apps for the current Android profile;
+- show or hide installed Apps and connected devices for the current Android profile;
 - activate Tilevio as the default HOME.
 
 The Launcher previews a color while you adjust it: OK saves it, Back discards it. Other changes apply immediately. The installed version appears at the bottom of settings.

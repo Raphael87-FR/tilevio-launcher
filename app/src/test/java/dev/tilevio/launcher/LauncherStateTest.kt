@@ -31,6 +31,8 @@ class LauncherStateTest {
     private val appVisibilityStore = FakeAppVisibilityStore()
     private val launcherOrderStore = FakeLauncherOrderStore()
     private val packageChangeEvents = FakePackageChangeEvents()
+    private val xbox = Input("tv/.Hdmi/HW2", "Xbox")
+    private val decoder = Input("tv/.Hdmi/HW3", "Decoder")
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val anchor = Rect(0f, 0f, 160f, 90f)
     private val scope = CoroutineScope(Job() + Dispatchers.Main.immediate)
@@ -132,7 +134,7 @@ class LauncherStateTest {
 
         assertEquals(listOf("Charlie", "Alpha", "Delta"), state.visibleTiles.map(Tile::label))
         assertEquals(listOf("example.charlie", "example.bravo", "example.alpha", "example.delta"), launcherOrderStore.tileIds)
-        state.setHidden(state.hiddenApps.single(), hidden = false)
+        state.setHidden(state.hiddenTiles.single(), hidden = false)
         assertEquals(listOf("Charlie", "Bravo", "Alpha", "Delta"), state.visibleTiles.map(Tile::label))
     }
 
@@ -170,7 +172,7 @@ class LauncherStateTest {
     @Test
     fun anAppCanBeMovedAmongTheInputsWhichOtherwiseFollowTheAppsInTheirOwnOrder() {
         launchableApps.apps = listOf(app("Zulu", "zulu"), app("Alpha", "alpha"))
-        inputSource.inputs = listOf(Input("tv/.Hdmi/HW2", "Xbox"), Input("tv/.Hdmi/HW3", "Decoder"))
+        inputSource.inputs = listOf(xbox, decoder)
         val state = launcherState()
         assertEquals(listOf("Alpha", "Zulu", "Xbox", "Decoder"), state.visibleTiles.map(Tile::label))
 
@@ -183,12 +185,120 @@ class LauncherStateTest {
     }
 
     @Test
+    fun anInputCanBeMovedPastTheApps() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        inputSource.inputs = listOf(xbox, decoder)
+        val state = launcherState()
+
+        state.startMoveOf(decoder)
+        state.move(-TileGeometry.COLUMN_COUNT)
+        state.commitMove()
+
+        assertEquals(listOf("Decoder", "Alpha", "Bravo", "Xbox"), state.visibleTiles.map(Tile::label))
+        assertEquals(listOf(decoder.id, "example.alpha", "example.bravo", xbox.id), launcherOrderStore.tileIds)
+    }
+
+    @Test
+    fun anUnpluggedInputKeepsItsPlaceWhileAnotherTileIsMoved() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
+        launcherOrderStore.store(listOf("example.alpha", xbox.id, "example.uninstalled", "example.bravo", "example.charlie"))
+        val state = launcherState()
+
+        state.startMoveOf(state.visibleTiles.first())
+        state.move(1)
+        state.commitMove()
+
+        assertEquals(listOf("Bravo", "Alpha", "Charlie"), state.visibleTiles.map(Tile::label))
+        assertEquals(listOf("example.bravo", xbox.id, "example.alpha", "example.charlie"), launcherOrderStore.tileIds)
+        changeInputs(xbox)
+        assertEquals(listOf("Bravo", "Xbox", "Alpha", "Charlie"), state.visibleTiles.map(Tile::label))
+    }
+
+    @Test
+    fun anInputUnpluggedDuringTheMoveOfAnotherTileKeepsItsPlace() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"), app("Charlie", "charlie"))
+        launcherOrderStore.store(listOf(xbox.id, "example.alpha", "example.bravo", "example.charlie"))
+        inputSource.inputs = listOf(xbox)
+        val state = launcherState()
+
+        state.startMoveOf(state.visibleTiles.last())
+        state.move(-1)
+        changeInputs()
+        state.commitMove()
+
+        assertEquals(listOf(xbox.id, "example.alpha", "example.charlie", "example.bravo"), launcherOrderStore.tileIds)
+    }
+
+    @Test
+    fun aNewlyConnectedInputJoinsTheEnd() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        inputSource.inputs = listOf(decoder)
+        launcherOrderStore.store(listOf(decoder.id, "example.bravo", "example.alpha"))
+        val state = launcherState()
+
+        changeInputs(xbox, decoder)
+
+        assertEquals(listOf("Decoder", "Bravo", "Alpha", "Xbox"), state.visibleTiles.map(Tile::label))
+    }
+
+    @Test
+    fun aHiddenInputStaysHiddenAndKeepsItsPlaceAfterBeingUnplugged() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"), app("Bravo", "bravo"))
+        launcherOrderStore.store(listOf("example.alpha", xbox.id, "example.bravo"))
+        inputSource.inputs = listOf(xbox)
+        val state = launcherState()
+        state.openTileMenu(xbox, anchor)
+        state.hide()
+        assertEquals(LauncherMessage.TileHidden("Xbox"), state.message)
+        assertEquals(listOf<Tile>(xbox), state.hiddenTiles)
+
+        changeInputs()
+        assertEquals(emptyList<Tile>(), state.hiddenTiles)
+        changeInputs(xbox)
+
+        assertEquals(listOf("Alpha", "Bravo"), state.visibleTiles.map(Tile::label))
+        state.setHidden(xbox, hidden = false)
+        assertEquals(listOf("Alpha", "Xbox", "Bravo"), state.visibleTiles.map(Tile::label))
+    }
+
+    @Test
+    fun unpluggingTheInputOfTheTileMenuOrOfTheMoveEndsIt() {
+        launchableApps.apps = listOf(app("Alpha", "alpha"))
+        inputSource.inputs = listOf(xbox)
+        val state = launcherState()
+
+        state.openTileMenu(xbox, anchor)
+        assertEquals(LauncherMode.TileMenu(xbox.key, anchor), state.mode)
+        changeInputs()
+        assertEquals(LauncherMode.Tiles, state.mode)
+
+        changeInputs(xbox)
+        state.startMoveOf(xbox)
+        state.move(-1)
+        changeInputs()
+        changeInputs(xbox)
+        assertEquals(LauncherMode.Tiles, state.mode)
+        assertEquals(listOf("Alpha", "Xbox"), state.visibleTiles.map(Tile::label))
+    }
+
+    @Test
+    fun infoDoesNothingForAnInput() {
+        inputSource.inputs = listOf(xbox)
+        val state = launcherState()
+        state.openTileMenu(xbox, anchor)
+
+        state.openInfo { error("An Input has no Android page") }
+
+        assertEquals(LauncherMode.TileMenu(xbox.key, anchor), state.mode)
+    }
+
+    @Test
     fun inputsAreNoLongerWatchedOnceTheCatalogIsNot() {
         val state = launcherState(watch = false)
         val stopWatching = state.watchCatalog()
 
         stopWatching()
-        inputSource.inputs = listOf(Input("tv/.Hdmi/HW2", "Xbox"))
+        inputSource.inputs = listOf(xbox)
         inputSource.emit()
 
         assertEquals(emptyList<Tile>(), state.tiles)
@@ -271,7 +381,7 @@ class LauncherStateTest {
         state.openSettingsLevel(SettingsLevel.Apps)
 
         assertEquals(LauncherMode.Tiles, state.mode)
-        assertEquals(emptyList<App>(), state.hiddenApps)
+        assertEquals(emptyList<Tile>(), state.hiddenTiles)
     }
 
     @Test
@@ -284,7 +394,7 @@ class LauncherStateTest {
 
         assertEquals(LauncherMode.Tiles, state.mode)
         assertEquals(listOf("Bravo"), state.visibleTiles.map(Tile::label))
-        assertEquals(LauncherMessage.AppHidden("Alpha"), state.message)
+        assertEquals(LauncherMessage.TileHidden("Alpha"), state.message)
     }
 
     @Test
@@ -418,13 +528,13 @@ class LauncherStateTest {
         state.setHidden(alpha, hidden = true)
 
         assertEquals(listOf("Bravo"), state.visibleTiles.map(Tile::label))
-        assertEquals(listOf("Alpha"), state.hiddenApps.map(App::label))
-        assertEquals(setOf("example.alpha"), appVisibilityStore.hiddenPackageNames)
+        assertEquals(listOf("Alpha"), state.hiddenTiles.map(Tile::label))
+        assertEquals(setOf("example.alpha"), appVisibilityStore.hiddenTileIds)
 
         state.setHidden(alpha, hidden = false)
 
         assertEquals(listOf("Alpha", "Bravo"), state.visibleTiles.map(Tile::label))
-        assertEquals(emptyList<App>(), state.hiddenApps)
+        assertEquals(emptyList<Tile>(), state.hiddenTiles)
     }
 
     @Test
@@ -441,7 +551,7 @@ class LauncherStateTest {
         packageChangeEvents.emit()
 
         assertEquals(listOf("Bravo"), state.visibleTiles.map(Tile::label))
-        assertEquals(listOf("Alpha"), state.hiddenApps.map(App::label))
+        assertEquals(listOf("Alpha"), state.hiddenTiles.map(Tile::label))
     }
 
     @Test
@@ -452,7 +562,7 @@ class LauncherStateTest {
         val state = launcherState()
 
         assertEquals(listOf("Alpha"), state.visibleTiles.map(Tile::label))
-        assertEquals(listOf("Bravo"), state.hiddenApps.map(App::label))
+        assertEquals(listOf("Bravo"), state.hiddenTiles.map(Tile::label))
     }
 
     @Test
@@ -543,11 +653,21 @@ class LauncherStateTest {
         assertEquals(LauncherMessage.DefaultHomeFailure, state.message)
     }
 
-    /** Opens the Tile Menu of [app] and chooses Move. */
-    private fun LauncherState.startMoveOf(app: App) {
-        openTileMenu(app, anchor)
+    /** Opens the Tile Menu of [tile] and chooses Move. */
+    private fun LauncherState.startMoveOf(tile: Tile) {
+        openTileMenu(tile, anchor)
         startMove()
     }
+
+    /** Plugs or unplugs devices so that only [inputs] remain. */
+    private fun changeInputs(vararg inputs: Input) {
+        inputSource.inputs = inputs.toList()
+        inputSource.emit()
+    }
+
+    /** The Apps among the Tiles, hidden ones included. */
+    private val LauncherState.apps: List<App>
+        get() = tiles.filterIsInstance<App>()
 
     private fun idleMainLooper(milliseconds: Long) {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(milliseconds))

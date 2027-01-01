@@ -29,7 +29,7 @@ class SharedPreferencesAppVisibilityStoreTest {
 
         val restoredStore = SharedPreferencesAppVisibilityStore(context)
 
-        assertEquals(setOf("example.bravo"), restoredStore.hiddenPackageNames)
+        assertEquals(setOf("example.bravo"), restoredStore.hiddenTileIds)
     }
 
     @Test
@@ -42,7 +42,7 @@ class SharedPreferencesAppVisibilityStoreTest {
 
         assertEquals(
             setOf("example.reinstalled", "example.other"),
-            restoredStore.hiddenPackageNames,
+            restoredStore.hiddenTileIds,
         )
     }
 }
